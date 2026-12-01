@@ -505,14 +505,21 @@ export const magasinApi = createApi({
 			}),
 			providesTags: ['Stock'],
 		}),
-		adjustStock: builder.mutation<unknown, { store: number; product: number; quantity: string; movement_type?: string; unit_cost?: string; note?: string }>({
-			query: ({ store, ...data }) => ({
-				url: `${process.env.NEXT_PUBLIC_STOCK_BALANCES}adjust/`,
+		importStock: builder.mutation<{ id: number; imported_count: number; already_imported: boolean }, { store: number; file: File }>({
+			query: ({ store, file }) => ({
+				url: `${process.env.NEXT_PUBLIC_STOCK_BALANCES}import/`,
 				method: 'POST',
 				params: { store },
-				data,
+				data: toFormData({ file }),
 			}),
-			invalidatesTags: ['Stock'],
+			invalidatesTags: ['Stock', 'Products', 'Reports'],
+		}),
+		sendStockImportGuideEmail: builder.mutation<void, { store: number }>({
+			query: ({ store }) => ({
+				url: `${process.env.NEXT_PUBLIC_STOCK_BALANCES}import-guide/`,
+				method: 'POST',
+				params: { store },
+			}),
 		}),
 		getStockAddRequests: builder.query<PaginationResponseType<StockAddRequestType>, ListParams>({
 			query: ({ store, search, page = 1, pageSize = 10, ...filters }) => ({
@@ -867,7 +874,8 @@ export const {
 	useAddStoreMutation,
 	useAddProductMutation,
 	useAddStockTransferMutation,
-	useAdjustStockMutation,
+	useImportStockMutation,
+	useSendStockImportGuideEmailMutation,
 	useApproveStockAddRequestMutation,
 	useBulkApproveStockAddRequestsMutation,
 	useBulkDeleteExpensesMutation,

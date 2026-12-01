@@ -44,6 +44,7 @@ type PaginatedDataGridProps<T> = {
 	};
 	/** Extra toolbar action buttons (CSV import, etc.) shown alongside filter/column buttons */
 	toolbarActions?: ReactNode;
+	fullWidth?: boolean;
 	/** Enable checkbox row selection */
 	checkboxSelection?: boolean;
 	/** Callback fired with the list of selected row IDs (as numbers) whenever selection changes */
@@ -175,6 +176,7 @@ const PaginatedDataGrid = <T,>({
 	onCustomFilterParamsChange,
 	toolbar = { quickFilter: true, debounceMs: 500 },
 	toolbarActions,
+	fullWidth,
 	checkboxSelection,
 	onSelectionChange,
 	selectedIds,
@@ -377,7 +379,7 @@ const PaginatedDataGrid = <T,>({
 						}}
 					>
 						<Box
-							sx={{
+							sx={fullWidth ? { width: '100%', maxWidth: '1600px', mx: 'auto' } : {
 								width: {
 									xs: 'fit-content',
 									sm: 'fit-content',

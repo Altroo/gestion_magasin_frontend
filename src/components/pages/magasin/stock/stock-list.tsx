@@ -1,15 +1,17 @@
 'use client';
 
 import { runWithCleanup } from '@/utils/runWithCleanup';
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, Button, Card, CardContent, Chip, Divider, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import {
 	Add as AddIcon,
 	CheckCircle as CheckCircleIcon,
 	Close as CloseIcon,
 	Delete as DeleteIcon,
 	Edit as EditIcon,
+	Email as EmailIcon,
+	FileUpload as FileUploadIcon,
 	HighlightOff as RejectIcon,
 	TaskAlt as ApproveIcon,
 	Visibility as VisibilityIcon,
@@ -38,7 +40,9 @@ import {
 	useGetProductUnitsQuery,
 	useGetStockAddRequestsQuery,
 	useGetStockBalancesQuery,
+	useImportStockMutation,
 	useRejectStockAddRequestMutation,
+	useSendStockImportGuideEmailMutation,
 } from '@/store/services/magasin';
 import { STOCK_ADD, STOCK_EDIT, STOCK_VIEW } from '@/utils/routes';
 import { extractApiErrorMessage, formatNumber } from '@/utils/helpers';
@@ -61,6 +65,34 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 	const selectedMembership = memberships.find((membership) => membership.store.id === storeId);
 	const canManageStore = central && (permissions.is_staff || roleCanManage(globalMembership?.role.code));
 	const canApproveRequests = central && (permissions.is_staff || roleCanApproveRequests(globalMembership?.role.code));
+	const canImportStock = canApproveRequests && permissions.can_create && !!storeId;
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [importStock, importState] = useImportStockMutation();
+	const [sendImportGuide, sendGuideState] = useSendStockImportGuideEmailMutation();
+
+	const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
+		const file = event.target.files?.[0];
+		event.target.value = '';
+		if (!file || !storeId || !canImportStock) return;
+		try {
+			const imported = await importStock({ store: storeId, file }).unwrap();
+			onSuccess(imported.already_imported
+				? t.magasin.stockAlreadyImported
+				: t.magasin.importStockComplete(imported.imported_count));
+		} catch (error) {
+			onError(extractApiErrorMessage(error, t.errors.genericError));
+		}
+	};
+
+	const handleSendImportGuide = async () => {
+		if (!storeId || !canImportStock) return;
+		try {
+			await sendImportGuide({ store: storeId }).unwrap();
+			onSuccess(t.magasin.stockImportGuideQueued);
+		} catch (error) {
+			onError(extractApiErrorMessage(error, t.magasin.stockImportGuideError));
+		}
+	};
 
 	const [paginationModel, setPaginationModel, sorting] = useDataGridPagination(10, '', { store_id: storeId });
 	const [searchTerm, setSearchTerm] = useState('');
@@ -456,13 +488,13 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 								flexWrap: 'wrap',
 							}}
 						>
-							{permissions.can_create && (central ? canManageStore : !!selectedMembership) && (
+							{!central && permissions.can_create && !!selectedMembership && (
 								<Button
 									variant="contained"
 									startIcon={<AddIcon fontSize="small" />}
 									onClick={() => router.push(STOCK_ADD(storeId))}
 								>
-									{central ? t.magasin.newStock : t.magasin.newStockRequest}
+									{t.magasin.newStockRequest}
 								</Button>
 							)}
 							{selectedIds.length > 0 && permissions.can_delete && canManageStore && (
@@ -479,46 +511,34 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 					</Box>
 					<ChipSelectFilterBar filters={chipFilters} onFilterChange={setChipFilterParams} columns={2} />
 					{canApproveRequests && (
-						<Card elevation={2} sx={{ mt: 2, mb: 2, mx: { xs: 1, sm: 2, md: 3 }, borderRadius: 2, overflow: 'hidden' }}>
-							<CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-								<Stack
-									direction="row"
-									spacing={2}
-									sx={{
-										alignItems: 'center',
-										px: { xs: 2, md: 3 },
-										pt: { xs: 2, md: 3 },
-										pb: 2,
-									}}
-								>
-									<WarningIcon color="primary" />
-									<Typography
-										variant="h6"
-										sx={{
-											fontWeight: 700,
-										}}
-									>
-										{t.magasin.stockRequests}
-									</Typography>
-								</Stack>
-								<Divider sx={{ mx: { xs: 2, md: 3 } }} />
-								<PaginatedDataGrid
-									data={stockRequests}
-									isLoading={areRequestsLoading}
-									columns={requestColumns}
-									paginationModel={requestPaginationModel}
-									setPaginationModel={setRequestPaginationModel}
-									sorting={requestSorting}
-									searchTerm={requestSearchTerm}
-									setSearchTerm={setRequestSearchTerm}
-									filterModel={requestFilterModel}
-									onFilterModelChange={setRequestFilterModel}
-									toolbar={{ quickFilter: true, debounceMs: 500 }}
-								/>
-							</CardContent>
-						</Card>
+						<>
+							<Stack direction="row" spacing={2} sx={{ ...magasinPageContentSx, alignItems: 'center' }}>
+								<WarningIcon color="primary" />
+								<Typography variant="h6" sx={{ fontWeight: 700 }}>
+									{t.magasin.stockRequests}
+								</Typography>
+							</Stack>
+							<PaginatedDataGrid
+								fullWidth
+								data={stockRequests}
+								isLoading={areRequestsLoading}
+								columns={requestColumns}
+								paginationModel={requestPaginationModel}
+								setPaginationModel={setRequestPaginationModel}
+								sorting={requestSorting}
+								searchTerm={requestSearchTerm}
+								setSearchTerm={setRequestSearchTerm}
+								filterModel={requestFilterModel}
+								onFilterModelChange={setRequestFilterModel}
+								toolbar={{ quickFilter: true, debounceMs: 500 }}
+							/>
+						</>
+					)}
+					{canImportStock && (
+						<input ref={fileInputRef} hidden type="file" accept=".xlsx,.csv" onChange={handleImport} />
 					)}
 					<PaginatedDataGrid
+						fullWidth={central}
 						data={data}
 						isLoading={isLoading}
 						columns={columns}
@@ -534,6 +554,30 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 						checkboxSelection={permissions.can_delete && canManageStore}
 						onSelectionChange={setSelectedIds}
 						selectedIds={selectedIds}
+						toolbarActions={canImportStock ? (
+							<>
+								<DarkTooltip title={t.magasin.sendStockImportGuide}>
+									<IconButton
+										size="small"
+										aria-label={t.magasin.sendStockImportGuide}
+										disabled={sendGuideState.isLoading}
+										onClick={handleSendImportGuide}
+									>
+										{sendGuideState.isLoading ? <CircularProgress size={20} /> : <EmailIcon />}
+									</IconButton>
+								</DarkTooltip>
+								<DarkTooltip title={t.magasin.importStock}>
+									<IconButton
+										size="small"
+										aria-label={t.magasin.importStock}
+										disabled={importState.isLoading}
+										onClick={() => fileInputRef.current?.click()}
+									>
+										{importState.isLoading ? <CircularProgress size={20} /> : <FileUploadIcon />}
+									</IconButton>
+								</DarkTooltip>
+							</>
+						) : undefined}
 					/>
 				</Box>
 				{deleteTarget !== null && (

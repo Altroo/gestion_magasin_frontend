@@ -19,11 +19,11 @@ const StockNewPage = async ({ searchParams }: StoreSearchPageProps) => {
 		redirect(AUTH_LOGIN);
 	}
 
-	if (store_id && isNaN(Number(store_id))) {
+	if (!store_id || isNaN(Number(store_id))) {
 		redirect(STOCK_LIST);
 	}
 
-	return <StockFormClient session={session} storeId={store_id ? Number(store_id) : undefined} />;
+	return <StockFormClient session={session} storeId={Number(store_id)} />;
 };
 
 export default StockNewPage;

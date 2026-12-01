@@ -3,7 +3,7 @@
 import { listReturnUrl } from '@/utils/listReturn';
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
 import { runWithCleanup } from '@/utils/runWithCleanup';
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
 	Alert,
@@ -39,7 +39,6 @@ import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages
 import { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import { useInitAccessToken } from '@/contexts/InitContext';
 import {
-	useAdjustStockMutation,
 	useCreateStockAddRequestMutation,
 	useGetProductsQuery,
 	useGetStockBalanceQuery,
@@ -49,14 +48,13 @@ import { withStore, STOCK_LIST, STOCK_VIEW, DASHBOARD_STOCK_REQUESTS } from '@/u
 import { customDropdownTheme, textInputTheme } from '@/utils/themes';
 import { extractApiErrorMessage, getLabelForKey, setFormikAutoErrors } from '@/utils/helpers';
 import { stockAdjustmentSchema, stockThresholdSchema } from '@/utils/formValidationSchemas';
-import { useLanguage, usePermission, useToast } from '@/utils/hooks';
+import { useLanguage, useToast } from '@/utils/hooks';
 import Styles from '@/styles/dashboard/dashboard.module.sass';
 import type { ApiErrorResponseType, ResponseDataInterface, SessionProps } from '@/types/_initTypes';
 import type { StockAdjustmentFormValues } from '@/types/gestionMagasinTypes';
 
 const inputTheme = textInputTheme();
 const dropdownTheme = customDropdownTheme();
-const roleCanAdjustDirectly = (role?: string) => role === 'direction';
 
 type Props = SessionProps & {
 	id?: number;
@@ -66,16 +64,12 @@ type Props = SessionProps & {
 const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 	const token = useInitAccessToken(session);
 	const { t } = useLanguage();
-	const permissions = usePermission();
 	const { onSuccess, onError } = useToast();
 	const router = useRouter();
 	const theme = useTheme();
 	const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 	const isEditMode = id !== undefined;
-	const { defaultStore, globalStore, globalMembership } = useSelectedStore(token);
-	const storeId = initialStoreId ?? globalStore?.id ?? defaultStore?.id;
-	const canAdjustDirectly = storeId === globalStore?.id && (permissions.is_staff || roleCanAdjustDirectly(globalMembership?.role.code));
-	const returnRoute = storeId === globalStore?.id ? withStore(STOCK_LIST, storeId) : withStore(DASHBOARD_STOCK_REQUESTS, storeId);
+	const { defaultStore, globalStore, isLoading: storesLoading } = useSelectedStore(token);
 	const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
 	const [isPending, setIsPending] = useState(false);
 
@@ -84,90 +78,63 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 		isLoading: isStockLoading,
 		error: stockError,
 	} = useGetStockBalanceQuery({ id: id! }, { skip: !token || !isEditMode });
+	const storeId = stockBalance?.store ?? initialStoreId ?? globalStore?.id ?? defaultStore?.id;
+	const isCentralStock = storeId !== undefined && storeId === globalStore?.id;
+	const editThreshold = isEditMode && isCentralStock;
+	const returnRoute = isCentralStock ? withStore(STOCK_LIST, storeId) : withStore(DASHBOARD_STOCK_REQUESTS, storeId);
+	useEffect(() => {
+		if (!isEditMode && isCentralStock) router.replace(STOCK_LIST);
+	}, [isEditMode, isCentralStock, router]);
+
 	const { data: products, isLoading: areProductsLoading } = useGetProductsQuery(
 		{ store: storeId, page: 1, pageSize: 100 },
-		{ skip: !token || !storeId },
+		{ skip: !token || !storeId || isCentralStock },
 	);
-	const [adjustStock, adjustState] = useAdjustStockMutation();
 	const [createStockAddRequest, requestState] = useCreateStockAddRequestMutation();
 	const [updateThreshold, thresholdState] = useUpdateStockThresholdMutation();
 
-	const error = stockError || adjustState.error || thresholdState.error || requestState.error;
+	const error = stockError || thresholdState.error || requestState.error;
 	const axiosError = error ? (error as ResponseDataInterface<ApiErrorResponseType>) : undefined;
 
 	const formik = useFormik<StockAdjustmentFormValues>({
 		initialValues: {
 			product: stockBalance?.product ? String(stockBalance.product) : '',
 			quantity: '',
-			unit_cost: stockBalance?.average_cost ?? '',
 			min_stock: stockBalance?.min_stock ?? stockBalance?.effective_min_stock ?? '',
 			note: '',
 			globalError: '',
 		},
 		enableReinitialize: true,
 		validateOnMount: true,
-		validationSchema: toFormikValidationSchema(isEditMode ? stockThresholdSchema : stockAdjustmentSchema),
+		validationSchema: toFormikValidationSchema(editThreshold ? stockThresholdSchema : stockAdjustmentSchema),
 		onSubmit: async (values, { setFieldError }) => {
+			if (!storeId || (isCentralStock && !editThreshold)) return;
 			setHasAttemptedSubmit(true);
 			setIsPending(true);
 			await runWithCleanup(
 				async () => {
 					await runAsyncWithErrorHandler(
 						async () => {
-							if (isEditMode) {
-								if (canAdjustDirectly) await updateThreshold({ id: id!, min_stock: values.min_stock ?? '0' }).unwrap();
-								if (values.quantity && Number(values.quantity) !== 0) {
-									if (canAdjustDirectly) {
-										await adjustStock({
-											store: stockBalance?.store ?? storeId!,
-											product: Number(values.product),
-											quantity: values.quantity,
-											movement_type: 'adjustment',
-											...(values.unit_cost ? { unit_cost: values.unit_cost } : {}),
-											note: values.note,
-										}).unwrap();
-									} else {
-										await createStockAddRequest({
-											store: stockBalance?.store ?? storeId!,
-											product: Number(values.product),
-											quantity: values.quantity,
-											note: values.note,
-										}).unwrap();
-									}
-								}
-								onSuccess(canAdjustDirectly ? t.magasin.stockUpdated : t.magasin.stockRequestSent);
-								router.push(STOCK_VIEW(id!, storeId));
-							} else {
-								if (canAdjustDirectly) {
-									await adjustStock({
-										store: storeId!,
-										product: Number(values.product),
-										quantity: values.quantity,
-										movement_type: 'adjustment',
-										...(values.unit_cost ? { unit_cost: values.unit_cost } : {}),
-										note: values.note,
-									}).unwrap();
-								} else {
-									await createStockAddRequest({
-										store: storeId!,
-										product: Number(values.product),
-										quantity: values.quantity,
-										note: values.note,
-									}).unwrap();
-								}
-								onSuccess(canAdjustDirectly ? t.magasin.stockAdjusted : t.magasin.stockRequestSent);
-								router.push(listReturnUrl(returnRoute));
+							if (editThreshold) {
+								await updateThreshold({ id, min_stock: values.min_stock ?? '0' }).unwrap();
+								onSuccess(t.magasin.stockUpdated);
+								router.push(STOCK_VIEW(id, storeId));
+								return;
 							}
+							await createStockAddRequest({
+								store: storeId,
+								product: Number(values.product),
+								quantity: values.quantity,
+								note: values.note,
+							}).unwrap();
+							onSuccess(t.magasin.stockRequestSent);
+							router.push(isEditMode ? STOCK_VIEW(id, storeId) : listReturnUrl(returnRoute));
 						},
 						async (e) => {
 							onError(
 								extractApiErrorMessage(
 									e,
-									canAdjustDirectly
-										? isEditMode
-											? t.magasin.stockUpdateError
-											: t.magasin.stockCreateError
-										: t.magasin.stockRequestCreateError,
+									editThreshold ? t.magasin.stockUpdateError : t.magasin.stockRequestCreateError,
 								),
 							);
 							setFormikAutoErrors({ e, setFieldError });
@@ -183,8 +150,7 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 
 	const fieldLabels = {
 		product: t.magasin.product,
-		quantity: t.magasin.adjustmentQuantity,
-		unit_cost: t.magasin.purchasePrice,
+		quantity: t.magasin.stockRequestQuantity,
 		min_stock: t.magasin.minimumStock,
 		note: t.magasin.movementNote,
 		globalError: t.errors.globalError,
@@ -204,7 +170,7 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 
 	const isLoading =
 		isPending ||
-		adjustState.isLoading ||
+		storesLoading ||
 		thresholdState.isLoading ||
 		requestState.isLoading ||
 		areProductsLoading ||
@@ -219,13 +185,9 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 		(formik.touched[field] || hasAttemptedSubmit) && typeof formik.errors[field] === 'string'
 			? (formik.errors[field] as string)
 			: '';
-	const formTitle = isEditMode
-		? t.magasin.editStock
-		: canAdjustDirectly
-			? t.magasin.newStock
-			: t.magasin.newStockRequest;
+	const formTitle = editThreshold ? t.magasin.editStock : t.magasin.newStockRequest;
 	const submitText = formTitle;
-	const quantityLabel = !canAdjustDirectly ? t.magasin.stockRequestQuantity : t.magasin.adjustmentQuantity;
+	if (isCentralStock && !isEditMode) return null;
 
 	return (
 		<NavigationBar title={formTitle}>
@@ -273,83 +235,69 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 							) : (
 								<form onSubmit={formik.handleSubmit}>
 									<Stack spacing={3}>
-										<Card elevation={2} sx={{ borderRadius: 2 }}>
-											<CardContent sx={{ p: 3 }}>
-												<Stack
-													direction="row"
-													spacing={2}
-													sx={{
-														alignItems: 'center',
-														mb: 2,
-													}}
-												>
-													<InventoryIcon color="primary" />
-													<Typography
-														variant="h6"
+										{!editThreshold && (
+											<Card elevation={2} sx={{ borderRadius: 2 }}>
+												<CardContent sx={{ p: 3 }}>
+													<Stack
+														direction="row"
+														spacing={2}
 														sx={{
-															fontWeight: 700,
+															alignItems: 'center',
+															mb: 2,
 														}}
 													>
-														{canAdjustDirectly ? t.magasin.stockMovement : t.magasin.newStockRequest}
-													</Typography>
-												</Stack>
-												<Divider sx={{ mb: 3 }} />
-												<Stack spacing={2.5}>
-													{!canAdjustDirectly && (
+														<InventoryIcon color="primary" />
+														<Typography
+															variant="h6"
+															sx={{
+																fontWeight: 700,
+															}}
+														>
+															{t.magasin.newStockRequest}
+														</Typography>
+													</Stack>
+													<Divider sx={{ mb: 3 }} />
+													<Stack spacing={2.5}>
 														<Alert severity="info" sx={{ borderRadius: 2 }}>
 															{t.magasin.stockRequestInfo}
 														</Alert>
-													)}
-													<CustomAutoCompleteSelect
-														id="product"
-														label={`${t.magasin.selectProduct} *`}
-														items={productItems}
-														theme={dropdownTheme}
-														size="small"
-														value={selectedProduct}
-														onChange={(_, nextProduct) =>
-															void formik.setFieldValue('product', nextProduct ? nextProduct.code : '')
-														}
-														onBlur={formik.handleBlur('product')}
-														noOptionsText={t.common.noOptions}
-														error={Boolean(fieldError('product'))}
-														helperText={fieldError('product')}
-														startIcon={<InventoryIcon fontSize="small" />}
-														disabled={isEditMode}
-														fullWidth
-													/>
-													<CustomTextInput
-														id="quantity"
-														type="number"
-														label={isEditMode ? quantityLabel : `${quantityLabel} *`}
-														value={formik.values.quantity}
-														onChange={formik.handleChange('quantity')}
-														onBlur={formik.handleBlur('quantity')}
-														error={Boolean(fieldError('quantity'))}
-														helperText={fieldError('quantity')}
-														fullWidth
-														size="small"
-														theme={inputTheme}
-														startIcon={<NumbersIcon fontSize="small" />}
-													/>
-											{canAdjustDirectly && <CustomTextInput
-														id="unit_cost"
-														type="number"
-														label={t.magasin.purchasePrice}
-														value={formik.values.unit_cost ?? ''}
-														onChange={formik.handleChange('unit_cost')}
-														onBlur={formik.handleBlur('unit_cost')}
-														error={Boolean(fieldError('unit_cost'))}
-														helperText={fieldError('unit_cost')}
-														fullWidth
-														size="small"
-														theme={inputTheme}
-														startIcon={<NumbersIcon fontSize="small" />}
-															/>}
-												</Stack>
-											</CardContent>
-										</Card>
-										{isEditMode && (
+														<CustomAutoCompleteSelect
+															id="product"
+															label={`${t.magasin.selectProduct} *`}
+															items={productItems}
+															theme={dropdownTheme}
+															size="small"
+															value={selectedProduct}
+															onChange={(_, nextProduct) =>
+																void formik.setFieldValue('product', nextProduct ? nextProduct.code : '')
+															}
+															onBlur={formik.handleBlur('product')}
+															noOptionsText={t.common.noOptions}
+															error={Boolean(fieldError('product'))}
+															helperText={fieldError('product')}
+															startIcon={<InventoryIcon fontSize="small" />}
+															disabled={isEditMode}
+															fullWidth
+														/>
+														<CustomTextInput
+															id="quantity"
+															type="number"
+															label={`${t.magasin.stockRequestQuantity} *`}
+															value={formik.values.quantity}
+															onChange={formik.handleChange('quantity')}
+															onBlur={formik.handleBlur('quantity')}
+															error={Boolean(fieldError('quantity'))}
+															helperText={fieldError('quantity')}
+															fullWidth
+															size="small"
+															theme={inputTheme}
+															startIcon={<NumbersIcon fontSize="small" />}
+														/>
+													</Stack>
+												</CardContent>
+											</Card>
+										)}
+										{editThreshold && (
 											<Card elevation={2} sx={{ borderRadius: 2 }}>
 												<CardContent sx={{ p: 3 }}>
 													<Stack
@@ -388,45 +336,47 @@ const StockFormClient = ({ session, id, storeId: initialStoreId }: Props) => {
 												</CardContent>
 											</Card>
 										)}
-										<Card elevation={2} sx={{ borderRadius: 2 }}>
-											<CardContent sx={{ p: 3 }}>
-												<Stack
-													direction="row"
-													spacing={2}
-													sx={{
-														alignItems: 'center',
-														mb: 2,
-													}}
-												>
-													<RemarkIcon color="primary" />
-													<Typography
-														variant="h6"
+										{!editThreshold && (
+											<Card elevation={2} sx={{ borderRadius: 2 }}>
+												<CardContent sx={{ p: 3 }}>
+													<Stack
+														direction="row"
+														spacing={2}
 														sx={{
-															fontWeight: 700,
+															alignItems: 'center',
+															mb: 2,
 														}}
 													>
-														{t.magasin.movementNote}
-													</Typography>
-												</Stack>
-												<Divider sx={{ mb: 3 }} />
-												<CustomTextInput
-													id="note"
-													type="textarea"
-													label={t.magasin.movementNote}
-													value={formik.values.note ?? ''}
-													onChange={formik.handleChange('note')}
-													onBlur={formik.handleBlur('note')}
-													error={Boolean(fieldError('note'))}
-													helperText={fieldError('note')}
-													fullWidth
-													size="small"
-													multiline
-													rows={3}
-													theme={inputTheme}
-													startIcon={<RemarkIcon fontSize="small" />}
-												/>
-											</CardContent>
-										</Card>
+														<RemarkIcon color="primary" />
+														<Typography
+															variant="h6"
+															sx={{
+																fontWeight: 700,
+															}}
+														>
+															{t.magasin.movementNote}
+														</Typography>
+													</Stack>
+													<Divider sx={{ mb: 3 }} />
+													<CustomTextInput
+														id="note"
+														type="textarea"
+														label={t.magasin.movementNote}
+														value={formik.values.note ?? ''}
+														onChange={formik.handleChange('note')}
+														onBlur={formik.handleBlur('note')}
+														error={Boolean(fieldError('note'))}
+														helperText={fieldError('note')}
+														fullWidth
+														size="small"
+														multiline
+														rows={3}
+														theme={inputTheme}
+														startIcon={<RemarkIcon fontSize="small" />}
+													/>
+												</CardContent>
+											</Card>
+										)}
 										<Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 2 }}>
 											<PrimaryLoadingButton
 												type="submit"

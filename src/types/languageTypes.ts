@@ -410,6 +410,12 @@ export type TranslationDictionary = {
 		bulkProductsDeleted: (n: number) => string;
 		fixValidationErrors: string;
 		newStock: string;
+		importStock: string;
+		importStockComplete: (count: number) => string;
+		stockAlreadyImported: string;
+		sendStockImportGuide: string;
+		stockImportGuideQueued: string;
+		stockImportGuideError: string;
 		editStock: string;
 		stockDetails: string;
 		backToStock: string;
