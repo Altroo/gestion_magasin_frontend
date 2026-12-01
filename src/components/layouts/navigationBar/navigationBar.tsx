@@ -61,6 +61,7 @@ import type { TranslationDictionary } from '@/types/languageTypes';
 import {
 	AUTH_LOGIN,
 	BACKEND_SITE_ADMIN,
+	DASHBOARD_CASHIERS,
 	DASHBOARD_ATTENDANCE,
 	DASHBOARD_CATALOG,
 	DASHBOARD_EDIT_PROFILE,
@@ -147,7 +148,10 @@ const getNavigationMenu = (
 			operations: {
 				title: t.navigation.operations,
 				icon: <PointOfSaleIcon />,
-				items: [{ title: t.navigation.pos, label: t.navigation.pos, path: DASHBOARD_POS }],
+				items: [
+					{ title: t.navigation.pos, label: t.navigation.pos, path: DASHBOARD_POS },
+					...(isCashRegister ? [{ title: t.magasin.cashiers, label: t.magasin.cashiers, path: DASHBOARD_CASHIERS }] : []),
+				],
 			},
 			...(!isCashRegister && {
 				parametres: {

@@ -200,6 +200,7 @@ export type SaleType = {
 	store_name: string;
 	seller?: number | null;
 	seller_email?: string | null;
+	seller_label?: string | null;
 	customer?: number | null;
 	customer_name?: string | null;
 	payment_mode?: number | null;
@@ -224,7 +225,7 @@ export type SaleType = {
 	promotion_lines: SalePromotionLineType[];
 };
 
-export type CheckoutSellerType = { id: number; name: string; has_sale_code: boolean };
+export type RegisterCashierType = { id: number; name: string; email: string; has_sale_code: boolean };
 
 export type SaleCreatePayload = {
 	store: number;

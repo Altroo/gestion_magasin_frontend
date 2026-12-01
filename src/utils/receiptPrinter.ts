@@ -49,6 +49,7 @@ export const buildBrowserReceiptHtml = (
 	details: ReceiptPrinterDetails,
 	logoDataUrl?: string | null,
 ) => {
+	const seller = sale.seller_label ?? sale.seller_email;
 	const itemRows = [...sale.lines, ...sale.promotion_lines]
 		.map((line) => {
 			const name = 'product_name' in line ? line.product_name : line.promotion_name;
@@ -94,7 +95,7 @@ export const buildBrowserReceiptHtml = (
 			</header>
 			<div class="separator"></div>
 			<div class="row"><strong>Ticket #${escapeHtml(sale.id)}</strong><span>${escapeHtml(receiptDate(sale.date_created))}</span></div>
-			${sale.seller_email ? `<div>Vendeur : ${escapeHtml(sale.seller_email)}</div>` : ''}
+			${seller ? `<div>Vendeur : ${escapeHtml(seller)}</div>` : ''}
 			<div class="separator"></div>
 			${itemRows}
 			<div class="separator"></div>
@@ -209,6 +210,7 @@ const quantity = (value: string) => {
 };
 
 export const buildReceiptText = (sale: SaleType, details: ReceiptPrinterDetails) => {
+	const seller = sale.seller_label ?? sale.seller_email;
 	const date = new Date(sale.date_created);
 	const dateLabel = Number.isNaN(date.getTime())
 		? sale.date_created
@@ -226,7 +228,7 @@ export const buildReceiptText = (sale: SaleType, details: ReceiptPrinterDetails)
 		...(details.storePhone ? [centered(`Tel: ${details.storePhone}`)] : []),
 		'-'.repeat(RECEIPT_WIDTH),
 		twoColumns(`Ticket #${sale.id}`, dateLabel),
-		...(sale.seller_email ? [normalizeText(sale.seller_email).slice(0, RECEIPT_WIDTH)] : []),
+		...(seller ? [normalizeText(seller).slice(0, RECEIPT_WIDTH)] : []),
 		'-'.repeat(RECEIPT_WIDTH),
 	];
 

@@ -168,7 +168,7 @@ const SalesClient = ({ session }: SessionProps) => {
 			),
 		},
 		{
-			field: 'seller_email',
+			field: 'seller_label',
 			headerName: t.magasin.seller,
 			flex: 1.2,
 			minWidth: 160,

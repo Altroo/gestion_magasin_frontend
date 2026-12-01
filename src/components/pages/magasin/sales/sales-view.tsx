@@ -158,7 +158,7 @@ const SalesViewClient = ({ session, id }: Props) => {
 										<Divider />
 										<InfoRow icon={<CalendarIcon />} label={t.magasin.date} value={formatDate(sale.date_created)} />
 										<Divider />
-										<InfoRow icon={<PersonIcon />} label={t.magasin.seller} value={sale.seller_email} />
+										<InfoRow icon={<PersonIcon />} label={t.magasin.seller} value={sale.seller_label ?? sale.seller_email} />
 										<Divider />
 										<InfoRow icon={<PaymentIcon />} label={t.magasin.paymentMode} value={sale.payment_mode_name} />
 										<Divider />

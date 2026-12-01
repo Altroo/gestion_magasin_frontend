@@ -67,10 +67,10 @@ export const InitEffects: FC = () => {
 			router.replace(DASHBOARD_ATTENDANCE);
 			return;
 		}
-		if (vendeurOnly && !isVendeurPathAllowed(pathname)) {
+		if (!session?.user?.is_cash_register && vendeurOnly && !isVendeurPathAllowed(pathname)) {
 			router.replace(DASHBOARD_POS);
 		}
-	}, [user, vendeurOnly, pathname, router]);
+	}, [user, session?.user?.is_cash_register, vendeurOnly, pathname, router]);
 
 	if (status === 'authenticated' && user?.id === session?.user?.pk && user?.can_set_sale_code && !user.has_sale_code && !user.default_password_set) {
 		return <SellerCodePrompt key={user.id} />;

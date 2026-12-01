@@ -9,7 +9,7 @@ import type {
 	AttendancePayload,
 	AttendanceRecordType,
 	CategoryType,
-	CheckoutSellerType,
+	RegisterCashierType,
 	DashboardStatsType,
 	DashboardReportType,
 	EmployeeType,
@@ -649,9 +649,9 @@ export const magasinApi = createApi({
 			}),
 			providesTags: ['PaymentModes'],
 		}),
-		getCheckoutSellers: builder.query<CheckoutSellerType[], number>({
+		getRegisterCashiers: builder.query<RegisterCashierType[], number>({
 			query: (store) => ({
-				url: `${process.env.NEXT_PUBLIC_SALES_ROOT}checkout/`,
+				url: `${process.env.NEXT_PUBLIC_SALES_ROOT}cashiers/`,
 				method: 'GET',
 				params: { store },
 			}),
@@ -880,7 +880,7 @@ export const {
 	useBulkDeleteStockBalancesMutation,
 	useBulkDeleteStockTransfersMutation,
 	useCreateSaleMutation,
-	useGetCheckoutSellersQuery,
+	useGetRegisterCashiersQuery,
 	useCreateStockAddRequestMutation,
 	useDeleteAttendanceRecordMutation,
 	useDeleteCategoryMutation,

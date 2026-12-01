@@ -202,9 +202,16 @@ export type TranslationDictionary = {
 		confirmSale: string;
 		confirmAndPrint: string;
 		checkoutTitle: string;
-		checkoutSeller: string;
+		cashiers: string;
+		noCashiers: string;
+		addCashier: string;
+		cashierName: string;
+		cashierCodeEmailed: string;
+		cashierEmailError: string;
+		unlockCashiers: string;
+		cashRegisterPassword: string;
+		unlockCashiersButton: string;
 		checkoutConnectionError: string;
-		checkoutNoSellers: string;
 		checkoutCodeMissing: string;
 		saleCode: string;
 		confirmSaleCode: string;

@@ -14,7 +14,6 @@ import {
 	DialogActions,
 	DialogContent,
 	DialogTitle,
-	MenuItem,
 	Stack,
 	TextField,
 	Typography,
@@ -51,7 +50,6 @@ import { useCustomerDisplay } from '@/hooks/useCustomerDisplay';
 import { useReceiptPrinter } from '@/hooks/useReceiptPrinter';
 import {
 	magasinApi,
-	useGetCheckoutSellersQuery,
 	useGetPaymentModesQuery,
 	useLazyScanProductQuery,
 	useSyncOfflineSalesMutation,
@@ -176,7 +174,6 @@ const PosClient = ({ session }: SessionProps) => {
 	const [lastWholesaleSaleId, setLastWholesaleSaleId] = useState<number | null>(null);
 	const [lastCompletedSale, setLastCompletedSale] = useState<CompletedSaleReceipt | null>(null);
 	const [checkoutOpen, setCheckoutOpen] = useState(false);
-	const [checkoutSellerId, setCheckoutSellerId] = useState<number>();
 	const [checkoutError, setCheckoutError] = useState('');
 	const [checkoutBusy, setCheckoutBusy] = useState(false);
 	const checkoutAttempt = useRef<{ cart: string; key: string } | null>(null);
@@ -190,11 +187,6 @@ const PosClient = ({ session }: SessionProps) => {
 	const printer = useReceiptPrinter();
 	const [scanProduct, scanState] = useLazyScanProductQuery();
 	const [syncOffline, syncState] = useSyncOfflineSalesMutation();
-	const checkoutSellers = useGetCheckoutSellersQuery(storeId ?? 0, { skip: !token || !storeId || !isCashRegister });
-	const sellerOptions = checkoutSellers.currentData ?? [];
-	const readySellers = sellerOptions.filter((seller) => seller.has_sale_code);
-	const checkoutSeller = readySellers.find((seller) => seller.id === checkoutSellerId) ??
-		(readySellers.length === 1 ? readySellers[0] : undefined);
 	const { data: paymentModes, isLoading: arePaymentModesLoading } = useGetPaymentModesQuery(
 		{ page: 1, pageSize: 100, is_active: 'true' },
 		{ skip: !token || !isCashRegister },
@@ -401,10 +393,8 @@ const PosClient = ({ session }: SessionProps) => {
 	};
 
 	const openCheckout = () => {
-		setCheckoutSellerId(undefined);
 		setCheckoutError('');
 		setCheckoutOpen(true);
-		if (!checkoutSellers.isUninitialized) void checkoutSellers.refetch();
 	};
 
 	const closeCheckout = () => {
@@ -420,7 +410,7 @@ const PosClient = ({ session }: SessionProps) => {
 		}
 		const salePayload = payload();
 		const codeInput = checkoutCodeInput.current;
-		if (!salePayload || !selectedStore || !checkoutSeller || !codeInput || !/^[0-9]{4}$/.test(codeInput.value)) {
+		if (!salePayload || !selectedStore || !codeInput || !/^[0-9]{4}$/.test(codeInput.value)) {
 			return;
 		}
 		const code = codeInput.value;
@@ -442,7 +432,7 @@ const PosClient = ({ session }: SessionProps) => {
 					async () => {
 						const { data: sale } = await isAuthenticatedInstance().post<SaleType>(
 							`${process.env.NEXT_PUBLIC_SALES_ROOT}checkout/`,
-							{ ...salePayload, idempotency_key: attemptKey, seller_id: checkoutSeller.id, code },
+							{ ...salePayload, idempotency_key: attemptKey, code },
 							{ timeout: 15000 },
 						);
 						confirmed = true;
@@ -867,46 +857,16 @@ const PosClient = ({ session }: SessionProps) => {
 						<DialogTitle>{t.magasin.checkoutTitle}</DialogTitle>
 						<DialogContent>
 							<Stack spacing={2} sx={{ pt: 1 }}>
-								{checkoutSellers.isFetching && !sellerOptions.length ? (
-									<CircularProgress size={24} aria-label={t.magasin.checkoutSeller} />
-								) : sellerOptions.length ? (
-									<>
-										<TextField
-											select
-											label={t.magasin.checkoutSeller}
-											value={checkoutSeller?.id ?? ''}
-											onChange={(event) => {
-												setCheckoutSellerId(Number(event.target.value));
-												setCheckoutError('');
-												const input = checkoutCodeInput.current;
-												if (input) input.value = '';
-												window.requestAnimationFrame(() => input?.focus());
-											}}
-											disabled={checkoutBusy}
-											autoFocus={!checkoutSeller}
-										>
-											{sellerOptions.map((seller) => (
-												<MenuItem key={seller.id} value={seller.id} disabled={!seller.has_sale_code}>
-													{seller.has_sale_code ? seller.name : `${seller.name} (${t.magasin.checkoutCodeMissing})`}
-												</MenuItem>
-											))}
-										</TextField>
-										<TextField
-											label={t.magasin.saleCode}
-											type="password"
-											autoComplete="new-password"
-											inputRef={checkoutCodeInput}
-											autoFocus={!!checkoutSeller}
-											disabled={checkoutBusy || !checkoutSeller}
-											slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4, pattern: '[0-9]{4}' } }}
-											required
-										/>
-									</>
-								) : (
-									<Alert severity="error">
-										{checkoutSellers.isError ? t.magasin.checkoutConnectionError : t.magasin.checkoutNoSellers}
-									</Alert>
-								)}
+								<TextField
+									label={t.magasin.saleCode}
+									type="password"
+									autoComplete="new-password"
+									inputRef={checkoutCodeInput}
+									autoFocus
+									disabled={checkoutBusy}
+									slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4, pattern: '[0-9]{4}' } }}
+									required
+								/>
 								{checkoutError && <Alert severity="error">{checkoutError}</Alert>}
 							</Stack>
 						</DialogContent>
@@ -914,7 +874,7 @@ const PosClient = ({ session }: SessionProps) => {
 							<Button onClick={closeCheckout} disabled={checkoutBusy}>
 								{t.common.cancel}
 							</Button>
-							<Button type="submit" variant="contained" disabled={!checkoutSeller || checkoutBusy}>
+							<Button type="submit" variant="contained" disabled={checkoutBusy}>
 								{canPrintReceipt && printer.autoPrint ? t.magasin.confirmAndPrint : t.magasin.confirmSale}
 							</Button>
 						</DialogActions>

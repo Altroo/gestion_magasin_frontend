@@ -48,16 +48,12 @@ jest.mock('@/utils/helpers', () => ({
 }));
 jest.mock('@/store/services/magasin', () => ({
 	magasinApi: { util: { invalidateTags: jest.fn() } },
-	useGetCheckoutSellersQuery: () => ({
-		currentData: [{ id: 1, name: 'Alex', has_sale_code: true }, { id: 2, name: 'Sam', has_sale_code: true }],
-		refetch: jest.fn(),
-	}),
 	useGetPaymentModesQuery: () => ({ data: { results: [{ id: 1, code: 'cash', name: 'Espèces' }] } }),
 	useLazyScanProductQuery: () => [mockScan, {}],
 	useSyncOfflineSalesMutation: () => [jest.fn(), {}],
 }));
 
-it('verifies the selected seller before printing and retries the same sale after a connection error', async () => {
+it('submits the cashier code before printing and retries the same sale after a connection error', async () => {
 	const sale = { id: 8, seller: 2, sale_type: 'normal' };
 	mockPost
 		.mockRejectedValueOnce({ error: { status_code: 0 } })
@@ -71,13 +67,9 @@ it('verifies the selected seller before printing and retries the same sale after
 	await waitFor(() => expect(open).toBeEnabled());
 	fireEvent.click(open);
 	const dialog = screen.getByRole('dialog', { name: fr.magasin.checkoutTitle });
-	const seller = within(dialog).getByRole('combobox', { name: fr.magasin.checkoutSeller });
 	expect(mockPost).not.toHaveBeenCalled();
 	const code = within(dialog).getByLabelText(fr.magasin.saleCode, { exact: false });
-	expect(code).toBeDisabled();
-
-	fireEvent.mouseDown(seller);
-	fireEvent.click(screen.getByRole('option', { name: 'Sam' }));
+	expect(code).toHaveFocus();
 	fireEvent.change(code, { target: { value: '0427' } });
 	const confirm = within(dialog).getByRole('button', { name: fr.magasin.confirmAndPrint });
 	fireEvent.click(confirm);
@@ -90,7 +82,8 @@ it('verifies the selected seller before printing and retries the same sale after
 	await waitFor(() => expect(mockPrintReceipt).toHaveBeenCalledWith(sale, expect.objectContaining({ storeName: mockStore.name })));
 	expect(mockOpenCashDrawer).toHaveBeenCalledWith(sale.id);
 	const [first, second] = mockPost.mock.calls.map(([, payload]) => payload);
-	expect(first).toMatchObject({ store: 4, seller_id: 2, code: '0427', idempotency_key: expect.any(String) });
+	expect(first).toMatchObject({ store: 4, code: '0427', idempotency_key: expect.any(String) });
+	expect(first).not.toHaveProperty('seller_id');
 	expect(second).toEqual(first);
 });
 
