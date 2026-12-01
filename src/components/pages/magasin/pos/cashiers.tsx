@@ -5,6 +5,7 @@ import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogC
 import { Add as AddIcon, MailOutlined as MailOutlinedIcon } from '@mui/icons-material';
 import type { GridColDef } from '@mui/x-data-grid';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
+import { Protected } from '@/components/layouts/protected/protected';
 import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages/magasin/shared/page-layout';
 import StoreTabs, { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import TooltipTextCell from '@/components/shared/dataGridCells/tooltipTextCell';
@@ -25,9 +26,10 @@ type CashierAction =
 	| { kind: 'add'; storeId: number }
 	| { kind: 'send'; storeId: number; cashier: RegisterCashierType };
 
-const CashiersClient = ({ session }: SessionProps) => {
+const CashierManagement = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
 	const { t } = useLanguage();
+	const isCashRegister = session?.user.is_cash_register === true;
 	const { defaultStore, memberships, isLoading: loadingStores } = useSelectedStore(token);
 	const [selectedStoreId, setSelectedStoreId] = useState<number>();
 	const storeId = memberships.find((membership) => membership.store.id === selectedStoreId)?.store.id ?? defaultStore?.id;
@@ -56,7 +58,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 		setSuccess('');
 		setUnlockError('');
 		setAction(nextAction);
-		if (!managementToken) setUnlockOpen(true);
+		if (isCashRegister && !managementToken) setUnlockOpen(true);
 	};
 
 	const closeUnlock = () => {
@@ -152,7 +154,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 		try {
 			await isAuthenticatedInstance().post(url, {
 				...details,
-				management_token: managementToken,
+				...(isCashRegister ? { management_token: managementToken } : {}),
 			}, { params: { store: action.storeId }, timeout: 45000 });
 			form.reset();
 			setAction(null);
@@ -164,7 +166,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 			}
 		} catch (failure) {
 			const data = (failure as { error?: { status_code?: number } } | null)?.error;
-			if (data?.status_code === 403) {
+			if (isCashRegister && data?.status_code === 403) {
 				setManagementToken('');
 				setUnlockOpen(true);
 			}
@@ -178,7 +180,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 	};
 
 	return (
-		<NavigationBar title={t.magasin.cashiers}>
+		<>
 			<Box sx={magasinPageContainerSx}>
 				<StoreTabs
 					selectedStoreId={storeId}
@@ -256,6 +258,18 @@ const CashiersClient = ({ session }: SessionProps) => {
 					</DialogActions>
 				</Box>
 			</Dialog>
+		</>
+	);
+};
+
+const CashiersClient = ({ session }: SessionProps) => {
+	const { t } = useLanguage();
+
+	return (
+		<NavigationBar title={t.magasin.cashiers}>
+			<Protected allow={session?.user.is_cash_register === true}>
+				<CashierManagement session={session} />
+			</Protected>
 		</NavigationBar>
 	);
 };

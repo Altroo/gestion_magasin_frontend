@@ -192,6 +192,7 @@ const getNavigationMenu = (
 			icon: <PointOfSaleIcon />,
 			items: [
 				{ title: t.navigation.pos, label: t.navigation.pos, path: DASHBOARD_POS },
+				...(isStaff ? [{ title: t.magasin.cashiers, label: t.magasin.cashiers, path: DASHBOARD_CASHIERS }] : []),
 				{ title: t.magasin.newStockRequest, label: t.magasin.newStockRequest, path: DASHBOARD_STOCK_REQUESTS },
 				{ title: t.navigation.sales, label: t.navigation.sales, path: DASHBOARD_SALES },
 				{ title: t.navigation.expenses, label: t.navigation.expenses, path: DASHBOARD_EXPENSES },
