@@ -203,7 +203,8 @@ export type TranslationDictionary = {
 		confirmAndPrint: string;
 		checkoutTitle: string;
 		cashiers: string;
-		noCashiers: string;
+		cashierCodeStatus: string;
+		checkoutCodeReady: string;
 		addCashier: string;
 		cashierName: string;
 		cashierCodeEmailed: string;

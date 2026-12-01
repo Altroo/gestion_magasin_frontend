@@ -649,11 +649,11 @@ export const magasinApi = createApi({
 			}),
 			providesTags: ['PaymentModes'],
 		}),
-		getRegisterCashiers: builder.query<RegisterCashierType[], number>({
-			query: (store) => ({
+		getRegisterCashiers: builder.query<PaginationResponseType<RegisterCashierType>, ListParams>({
+			query: ({ page = 1, pageSize = 10, ...filters }) => ({
 				url: `${process.env.NEXT_PUBLIC_SALES_ROOT}cashiers/`,
 				method: 'GET',
-				params: { store },
+				params: { ...filters, page, page_size: pageSize },
 			}),
 			providesTags: ['Stores'],
 		}),
