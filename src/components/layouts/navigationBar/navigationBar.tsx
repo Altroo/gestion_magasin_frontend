@@ -123,6 +123,7 @@ const getNavigationMenu = (
 	vendeurOnly: boolean,
 	canManageMbrSouth: boolean,
 	t: TranslationDictionary,
+	isCashRegister: boolean,
 ): NavigationMenu => {
 	if (pointageOnly) {
 		return {
@@ -148,14 +149,16 @@ const getNavigationMenu = (
 				icon: <PointOfSaleIcon />,
 				items: [{ title: t.navigation.pos, label: t.navigation.pos, path: DASHBOARD_POS }],
 			},
-			parametres: {
-				title: t.navigation.settings,
-				icon: <SettingsIcon />,
-				items: [
-					{ title: t.navigation.myProfile, label: t.navigation.myProfile, path: DASHBOARD_EDIT_PROFILE },
-					{ title: t.navigation.changePassword, label: t.navigation.changePassword, path: DASHBOARD_PASSWORD },
-				],
-			},
+			...(!isCashRegister && {
+				parametres: {
+					title: t.navigation.settings,
+					icon: <SettingsIcon />,
+					items: [
+						{ title: t.navigation.myProfile, label: t.navigation.myProfile, path: DASHBOARD_EDIT_PROFILE },
+						{ title: t.navigation.changePassword, label: t.navigation.changePassword, path: DASHBOARD_PASSWORD },
+					],
+				},
+			}),
 		};
 	}
 
@@ -287,18 +290,19 @@ const NavigationBar = (props: Props) => {
 	const [drawerOpen, setOpen] = useState<boolean | null>(null);
 	const open = drawerOpen ?? (!props.compact && !isMobile);
 	const { data: session, status } = useSession();
+	const isCashRegister = session?.user?.is_cash_register === true;
 	const { avatar_cropped, first_name, last_name, gender, is_staff, pointage_only } = useAppSelector(getProfilState);
 	const { t, language, setLanguage } = useLanguage();
 	const { data: storeMemberships = [], isSuccess: storeMembershipsLoaded } = useGetMyStoresQuery(undefined, {
 		skip: status !== 'authenticated' || is_staff || !!pointage_only,
 	});
-	const vendeurOnly = !is_staff && !pointage_only && (!storeMembershipsLoaded || isVendeurOnly(storeMemberships));
-	const canInstallPrinter = is_staff || (storeMembershipsLoaded && vendeurOnly);
+	const vendeurOnly = isCashRegister || (!is_staff && !pointage_only && (!storeMembershipsLoaded || isVendeurOnly(storeMemberships)));
+	const canInstallPrinter = isCashRegister || is_staff || (storeMembershipsLoaded && vendeurOnly);
 	const canManageMbrSouth = !!is_staff || storeMemberships.some(
 		(membership) => membership.is_active && membership.store.is_active && membership.store.code === 'mbr-south' &&
 			(membership.role.code === 'direction' || membership.role.code === 'responsable'),
 	);
-	const navigationMenu = getNavigationMenu(!!is_staff, !!pointage_only, vendeurOnly, canManageMbrSouth, t);
+	const navigationMenu = getNavigationMenu(!!is_staff, !!pointage_only, vendeurOnly, canManageMbrSouth, t, isCashRegister);
 	const dispatch = useAppDispatch();
 	const moreVertRef = useRef<HTMLButtonElement>(null);
 	const [mobileMenuAnchor, setMobileMenuAnchor] = useState<HTMLElement | null>(null);
@@ -521,9 +525,9 @@ const NavigationBar = (props: Props) => {
 												</IconButton>
 											)}
 											<LanguageSwitcher />
-											<Button variant="text" color="inherit" href={DASHBOARD_EDIT_PROFILE} startIcon={<PersonIcon />}>
+											{!isCashRegister && <Button variant="text" color="inherit" href={DASHBOARD_EDIT_PROFILE} startIcon={<PersonIcon />}>
 												{t.navigation.myProfile}
-											</Button>
+											</Button>}
 											{is_staff && (
 												<Button
 													variant="text"
@@ -595,7 +599,7 @@ const NavigationBar = (props: Props) => {
 													</MenuListItemIcon>
 													<MenuListItemText>{language === 'fr' ? 'English' : 'Français'}</MenuListItemText>
 												</MenuItem>
-												<MenuItem
+												{!isCashRegister && <MenuItem
 													component={Link}
 													href={DASHBOARD_EDIT_PROFILE}
 													onClick={() => setMobileMenuAnchor(null)}
@@ -604,7 +608,7 @@ const NavigationBar = (props: Props) => {
 														<PersonIcon fontSize="small" />
 													</MenuListItemIcon>
 													<MenuListItemText>{t.navigation.myProfile}</MenuListItemText>
-												</MenuItem>
+												</MenuItem>}
 												{is_staff && (
 													<MenuItem
 														component="a"

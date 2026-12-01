@@ -224,7 +224,7 @@ export type SaleType = {
 	promotion_lines: SalePromotionLineType[];
 };
 
-export type CheckoutSellerType = { id: number; name: string };
+export type CheckoutSellerType = { id: number; name: string; has_sale_code: boolean };
 
 export type SaleCreatePayload = {
 	store: number;

@@ -25,5 +25,7 @@ export class UserClass {
 		public can_wholesale_sale: boolean = false,
 		public pointage_only: boolean = false,
 		public stores?: UserStoreAssignmentType[],
+		public can_set_sale_code?: boolean,
+		public has_sale_code?: boolean,
 	) {}
 }

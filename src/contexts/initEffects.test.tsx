@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { InitEffects } from './initEffects';
 import { useSession } from 'next-auth/react';
 import { useGetProfilQuery } from '@/store/services/account';
@@ -11,6 +11,9 @@ jest.mock('@/store/services/account');
 jest.mock('@/store/services/magasin');
 jest.mock('@/utils/hooks');
 jest.mock('@/store/selectors');
+jest.mock('@/components/pages/magasin/pos/seller-code-dialog', () => ({
+	SellerCodePrompt: () => <div role="dialog" aria-label="Set seller code" />,
+}));
 
 jest.mock('next/navigation', () => ({
 	useRouter: jest.fn(),
@@ -79,6 +82,18 @@ describe('InitEffects', () => {
 				expect.objectContaining({ type: 'ACCOUNT_SET_PROFIL', data: mockUser }),
 			);
 		});
+	});
+
+	it('offers code setup after a seller signs in without a code', () => {
+		(useSession as jest.Mock).mockReturnValue({ data: { user: { pk: 1 } }, status: 'authenticated' });
+		const user = { id: 1, default_password_set: false, can_set_sale_code: true, has_sale_code: false };
+		(useGetProfilQuery as jest.Mock).mockReturnValue({ data: user });
+		const view = render(<InitEffects />);
+		expect(screen.getByRole('dialog', { name: 'Set seller code' })).toBeVisible();
+
+		(useGetProfilQuery as jest.Mock).mockReturnValue({ data: { ...user, has_sale_code: true } });
+		view.rerender(<InitEffects />);
+		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
 	it('redirects to DASHBOARD_PASSWORD when default_password_set is true', async () => {

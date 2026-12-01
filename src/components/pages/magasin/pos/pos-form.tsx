@@ -46,6 +46,8 @@ import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages
 import StoreTabs, { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import PosCart from '@/components/pages/magasin/pos/pos-cart';
 import { useInitAccessToken } from '@/contexts/InitContext';
+import { getProfilState } from '@/store/selectors';
+import { SellerCodeDialog } from './seller-code-dialog';
 import { useCustomerDisplay } from '@/hooks/useCustomerDisplay';
 import { useReceiptPrinter } from '@/hooks/useReceiptPrinter';
 import {
@@ -58,7 +60,7 @@ import {
 import { showPdfError } from '@/utils/pdfErrors';
 import { fetchPdfBlob } from '@/utils/apiHelpers';
 import { openCashDrawer } from '@/utils/customerDisplay';
-import { useAppDispatch, useLanguage, usePermission, useToast } from '@/utils/hooks';
+import { useAppDispatch, useAppSelector, useLanguage, usePermission, useToast } from '@/utils/hooks';
 import { extractApiErrorMessage, isAuthenticatedInstance, setFormikAutoErrors } from '@/utils/helpers';
 import { posScanSchema } from '@/utils/formValidationSchemas';
 import { textInputTheme } from '@/utils/themes';
@@ -156,6 +158,8 @@ const getScanErrorPayload = (error: unknown) => {
 
 const PosClient = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
+	const isCashRegister = session?.user?.is_cash_register === true;
+	const profile = useAppSelector(getProfilState);
 	const { t, language } = useLanguage();
 	const dispatch = useAppDispatch();
 	const permissions = usePermission();
@@ -176,8 +180,9 @@ const PosClient = ({ session }: SessionProps) => {
 	const [checkoutSellerId, setCheckoutSellerId] = useState<number>();
 	const [checkoutError, setCheckoutError] = useState('');
 	const [checkoutBusy, setCheckoutBusy] = useState(false);
+	const [sellerCodeSettingsOpen, setSellerCodeSettingsOpen] = useState(false);
 	const checkoutAttempt = useRef<{ cart: string; key: string } | null>(null);
-	const checkoutPasswordInput = useRef<HTMLInputElement>(null);
+	const checkoutCodeInput = useRef<HTMLInputElement>(null);
 	const barcodeInputRef = useRef<HTMLInputElement | null>(null);
 	const wedgeBufferRef = useRef('');
 	const wedgeLastKeyAtRef = useRef(0);
@@ -187,12 +192,14 @@ const PosClient = ({ session }: SessionProps) => {
 	const printer = useReceiptPrinter();
 	const [scanProduct, scanState] = useLazyScanProductQuery();
 	const [syncOffline, syncState] = useSyncOfflineSalesMutation();
-	const checkoutSellers = useGetCheckoutSellersQuery(storeId ?? 0, { skip: !token || !storeId });
+	const checkoutSellers = useGetCheckoutSellersQuery(storeId ?? 0, { skip: !token || !storeId || !isCashRegister });
 	const sellerOptions = checkoutSellers.currentData ?? [];
-	const checkoutSeller = sellerOptions.find((seller) => seller.id === (checkoutSellerId ?? session?.user.pk));
+	const readySellers = sellerOptions.filter((seller) => seller.has_sale_code);
+	const checkoutSeller = readySellers.find((seller) => seller.id === checkoutSellerId) ??
+		(readySellers.length === 1 ? readySellers[0] : undefined);
 	const { data: paymentModes, isLoading: arePaymentModesLoading } = useGetPaymentModesQuery(
 		{ page: 1, pageSize: 100, is_active: 'true' },
-		{ skip: !token },
+		{ skip: !token || !isCashRegister },
 	);
 	const paymentModeOptions = paymentModes?.results ?? [];
 	const defaultPaymentMode =
@@ -203,7 +210,7 @@ const PosClient = ({ session }: SessionProps) => {
 	const effectivePaymentMode = paymentModeOptions.find((mode) => String(mode.id) === effectivePaymentModeId);
 	const selectedStoreMembership = memberships.find((membership) => membership.store.id === storeId);
 	const isSelectedStoreVendeur = selectedStoreMembership?.role.code === 'vendeur';
-	const canPrintReceipt = permissions.can_print || isSelectedStoreVendeur;
+	const canPrintReceipt = isCashRegister || permissions.can_print || isSelectedStoreVendeur;
 	const canWholesaleSale =
 		permissions.can_wholesale_sale && (permissions.is_staff || selectedStoreMembership?.role.code === 'direction');
 	const effectiveSaleType = canWholesaleSale ? saleType : 'normal';
@@ -399,7 +406,7 @@ const PosClient = ({ session }: SessionProps) => {
 		setCheckoutSellerId(undefined);
 		setCheckoutError('');
 		setCheckoutOpen(true);
-		if (checkoutSellers.isError) void checkoutSellers.refetch();
+		if (!checkoutSellers.isUninitialized) void checkoutSellers.refetch();
 	};
 
 	const closeCheckout = () => {
@@ -414,12 +421,12 @@ const PosClient = ({ session }: SessionProps) => {
 			return;
 		}
 		const salePayload = payload();
-		const passwordInput = checkoutPasswordInput.current;
-		if (!salePayload || !selectedStore || !checkoutSeller || !passwordInput?.value) {
+		const codeInput = checkoutCodeInput.current;
+		if (!salePayload || !selectedStore || !checkoutSeller || !codeInput || !/^[0-9]{4}$/.test(codeInput.value)) {
 			return;
 		}
-		const password = passwordInput.value;
-		passwordInput.value = '';
+		const code = codeInput.value;
+		codeInput.value = '';
 		const cartSignature = JSON.stringify(salePayload);
 		const attemptKey =
 			checkoutAttempt.current?.cart === cartSignature
@@ -437,7 +444,7 @@ const PosClient = ({ session }: SessionProps) => {
 					async () => {
 						const { data: sale } = await isAuthenticatedInstance().post<SaleType>(
 							`${process.env.NEXT_PUBLIC_SALES_ROOT}checkout/`,
-							{ ...salePayload, idempotency_key: attemptKey, seller_id: checkoutSeller.id, password },
+							{ ...salePayload, idempotency_key: attemptKey, seller_id: checkoutSeller.id, code },
 							{ timeout: 15000 },
 						);
 						confirmed = true;
@@ -473,7 +480,7 @@ const PosClient = ({ session }: SessionProps) => {
 					await scanByCode(code);
 				}
 				if (confirmed) focusBarcode();
-				else window.requestAnimationFrame(() => checkoutPasswordInput.current?.focus());
+				else window.requestAnimationFrame(() => checkoutCodeInput.current?.focus());
 			},
 		);
 	};
@@ -543,7 +550,7 @@ const PosClient = ({ session }: SessionProps) => {
 		Boolean(scanFormik.errors.barcode) && (hasAttemptedScan || Boolean(scanFormik.values.barcode));
 
 	const handleScannerKey = useEffectEvent((event: KeyboardEvent) => {
-		if (checkoutOpen) return;
+		if (!isCashRegister || checkoutOpen) return;
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = event.target as HTMLElement | null;
 		if (target === barcodeInputRef.current) return;
@@ -585,9 +592,28 @@ const PosClient = ({ session }: SessionProps) => {
 		);
 	}
 
+	if (!isCashRegister) {
+		return (
+			<NavigationBar title={t.magasin.pos} compact>
+				<Stack spacing={2} sx={{ ...magasinPageContainerSx, p: 2, alignItems: 'flex-start' }}>
+					<Alert severity="info">{t.magasin.cashRegisterSignIn}</Alert>
+					{profile.id === session?.user?.pk && profile.can_set_sale_code && !profile.default_password_set && (
+						<Button variant="contained" onClick={() => setSellerCodeSettingsOpen(true)}>{t.magasin.setupSaleCode}</Button>
+					)}
+					{currentStoreOfflineQueue.length > 0 && (
+						<Button startIcon={<SyncIcon />} onClick={() => void syncQueue()} disabled={syncState.isLoading}>
+							{t.magasin.syncOffline} ({currentStoreOfflineQueue.length})
+						</Button>
+					)}
+				</Stack>
+				<SellerCodeDialog open={sellerCodeSettingsOpen} onClose={() => setSellerCodeSettingsOpen(false)} />
+			</NavigationBar>
+		);
+	}
+
 	return (
 		<NavigationBar title={t.magasin.pos} compact>
-			<Protected permission="can_create" allow={isSelectedStoreVendeur}>
+			<Protected permission="can_create" allow={isCashRegister}>
 				<Box sx={{ ...magasinPageContainerSx, height: { sm: 'calc(100dvh - 64px)' }, overflow: { sm: 'hidden' } }}>
 					<StoreTabs
 						selectedStoreId={storeId}
@@ -693,17 +719,6 @@ const PosClient = ({ session }: SessionProps) => {
 											<Typography sx={{ fontWeight: 800 }}>{t.magasin.cart}</Typography>
 											<Chip label={cart.length} size="small" />
 										</Stack>
-										{currentStoreOfflineQueue.length > 0 && (
-											<Button
-												type="button"
-												startIcon={<SyncIcon />}
-												onClick={() => void syncQueue()}
-												disabled={syncState.isLoading || checkoutBusy}
-												sx={{ ...actionButtonSx, minHeight: 44 }}
-											>
-												{currentStoreOfflineQueue.length}
-											</Button>
-										)}
 									</Stack>
 									<Divider />
 									<Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', pr: 0.25 }}>
@@ -866,7 +881,7 @@ const PosClient = ({ session }: SessionProps) => {
 											onChange={(event) => {
 												setCheckoutSellerId(Number(event.target.value));
 												setCheckoutError('');
-												const input = checkoutPasswordInput.current;
+												const input = checkoutCodeInput.current;
 												if (input) input.value = '';
 												window.requestAnimationFrame(() => input?.focus());
 											}}
@@ -874,19 +889,19 @@ const PosClient = ({ session }: SessionProps) => {
 											autoFocus={!checkoutSeller}
 										>
 											{sellerOptions.map((seller) => (
-												<MenuItem key={seller.id} value={seller.id}>
-													{seller.name}
+												<MenuItem key={seller.id} value={seller.id} disabled={!seller.has_sale_code}>
+													{seller.has_sale_code ? seller.name : `${seller.name} (${t.magasin.checkoutCodeMissing})`}
 												</MenuItem>
 											))}
 										</TextField>
 										<TextField
-											label={t.auth.password}
+											label={t.magasin.saleCode}
 											type="password"
 											autoComplete="new-password"
-											inputRef={checkoutPasswordInput}
+											inputRef={checkoutCodeInput}
 											autoFocus={!!checkoutSeller}
 											disabled={checkoutBusy || !checkoutSeller}
-											slotProps={{ htmlInput: { maxLength: 4096 } }}
+											slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4, pattern: '[0-9]{4}' } }}
 											required
 										/>
 									</>

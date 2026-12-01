@@ -12,6 +12,7 @@ import { accountSetProfilAction } from '@/store/actions/accountActions';
 import { DASHBOARD_ATTENDANCE, DASHBOARD_PASSWORD, DASHBOARD_POS } from '@/utils/routes';
 import { isPointageOnlyPathAllowed } from '@/utils/pointageOnlyAccess';
 import { isVendeurOnly, isVendeurPathAllowed } from '@/utils/vendeurAccess';
+import { SellerCodePrompt } from '@/components/pages/magasin/pos/seller-code-dialog';
 
 const PASSWORD_ROUTE = '/dashboard/settings/password';
 
@@ -71,5 +72,8 @@ export const InitEffects: FC = () => {
 		}
 	}, [user, vendeurOnly, pathname, router]);
 
+	if (status === 'authenticated' && user?.id === session?.user?.pk && user?.can_set_sale_code && !user.has_sale_code && !user.default_password_set) {
+		return <SellerCodePrompt key={user.id} />;
+	}
 	return null;
 };

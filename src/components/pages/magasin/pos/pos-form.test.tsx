@@ -35,6 +35,7 @@ jest.mock('@/hooks/useReceiptPrinter', () => ({
 jest.mock('@/utils/customerDisplay', () => ({ openCashDrawer: (...args: unknown[]) => mockOpenCashDrawer(...args) }));
 jest.mock('@/utils/hooks', () => ({
 	useAppDispatch: () => jest.fn(),
+	useAppSelector: () => ({}),
 	useLanguage: () => ({ t: fr, language: 'fr' }),
 	usePermission: () => ({ can_print: true }),
 	useToast: () => ({ onError: jest.fn(), onSuccess: jest.fn() }),
@@ -46,7 +47,10 @@ jest.mock('@/utils/helpers', () => ({
 }));
 jest.mock('@/store/services/magasin', () => ({
 	magasinApi: { util: { invalidateTags: jest.fn() } },
-	useGetCheckoutSellersQuery: () => ({ currentData: [{ id: 1, name: 'Alex' }, { id: 2, name: 'Sam' }] }),
+	useGetCheckoutSellersQuery: () => ({
+		currentData: [{ id: 1, name: 'Alex', has_sale_code: true }, { id: 2, name: 'Sam', has_sale_code: true }],
+		refetch: jest.fn(),
+	}),
 	useGetPaymentModesQuery: () => ({ data: { results: [{ id: 1, code: 'cash', name: 'Espèces' }] } }),
 	useLazyScanProductQuery: () => [mockScan, {}],
 	useSyncOfflineSalesMutation: () => [jest.fn(), {}],
@@ -57,7 +61,7 @@ it('verifies the selected seller before printing and retries the same sale after
 	mockPost
 		.mockRejectedValueOnce({ error: { status_code: 0 } })
 		.mockResolvedValueOnce({ data: sale });
-	render(<PosClient session={{ user: { pk: 1 } } as AppSession} />);
+	render(<PosClient session={{ user: { pk: 99, is_cash_register: true } } as AppSession} />);
 	const scan = screen.getByLabelText(fr.magasin.barcode);
 	fireEvent.change(scan, { target: { value: 'SKU' } });
 	fireEvent.keyDown(scan, { key: 'Enter' });
@@ -67,25 +71,24 @@ it('verifies the selected seller before printing and retries the same sale after
 	fireEvent.click(open);
 	const dialog = screen.getByRole('dialog', { name: fr.magasin.checkoutTitle });
 	const seller = within(dialog).getByRole('combobox', { name: fr.magasin.checkoutSeller });
-	expect(seller).toHaveTextContent('Alex');
 	expect(mockPost).not.toHaveBeenCalled();
-	const password = within(dialog).getByLabelText(fr.auth.password, { exact: false });
-	expect(password).toHaveFocus();
+	const code = within(dialog).getByLabelText(fr.magasin.saleCode, { exact: false });
+	expect(code).toBeDisabled();
 
 	fireEvent.mouseDown(seller);
 	fireEvent.click(screen.getByRole('option', { name: 'Sam' }));
-	fireEvent.change(password, { target: { value: 'test-password' } });
+	fireEvent.change(code, { target: { value: '0427' } });
 	const confirm = within(dialog).getByRole('button', { name: fr.magasin.confirmAndPrint });
 	fireEvent.click(confirm);
 	await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(fr.magasin.checkoutConnectionError));
 	expect(mockPrintReceipt).not.toHaveBeenCalled();
-	expect(password).toHaveValue('');
+	expect(code).toHaveValue('');
 
-	fireEvent.change(password, { target: { value: 'test-password' } });
+	fireEvent.change(code, { target: { value: '0427' } });
 	fireEvent.click(confirm);
 	await waitFor(() => expect(mockPrintReceipt).toHaveBeenCalledWith(sale, expect.objectContaining({ storeName: mockStore.name })));
 	expect(mockOpenCashDrawer).toHaveBeenCalledWith(sale.id);
 	const [first, second] = mockPost.mock.calls.map(([, payload]) => payload);
-	expect(first).toMatchObject({ store: 4, seller_id: 2, password: 'test-password', idempotency_key: expect.any(String) });
+	expect(first).toMatchObject({ store: 4, seller_id: 2, code: '0427', idempotency_key: expect.any(String) });
 	expect(second).toEqual(first);
 });

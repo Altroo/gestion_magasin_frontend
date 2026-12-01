@@ -72,13 +72,15 @@ export const isAuthenticatedInstance = (
 	instance.interceptors.request.use(
 		async (config: InternalAxiosRequestConfig) => {
 			const headers = new AxiosHeaders(config.headers as Record<string, string>);
-			const token = getToken?.();
-			if (token?.access) {
-				headers.set('Authorization', `Bearer ${token.access}`);
-			} else {
-				const freshSession = await getSession();
-				if (freshSession?.accessToken) {
-					headers.set('Authorization', `Bearer ${freshSession.accessToken}`);
+			if (!(config as InternalAxiosRequestConfig & { _retried?: boolean })._retried) {
+				const token = getToken?.();
+				if (token?.access) {
+					headers.set('Authorization', `Bearer ${token.access}`);
+				} else {
+					const freshSession = await getSession();
+					if (freshSession?.accessToken) {
+						headers.set('Authorization', `Bearer ${freshSession.accessToken}`);
+					}
 				}
 			}
 			// Send current language to backend for i18n
@@ -116,15 +118,18 @@ export const isAuthenticatedInstance = (
 				}
 				if (error.response.status === 401) {
 					// Retry once with a fresh session token before giving up
+					let keepRegisterSession = error.config?._keepRegisterSession === true;
 					if (error.config && !error.config._retried) {
 						error.config._retried = true;
 						const freshSession = await getSession();
+						keepRegisterSession = freshSession?.user?.is_cash_register === true;
 						if (freshSession?.accessToken) {
 							error.config.headers['Authorization'] = `Bearer ${freshSession.accessToken}`;
+							error.config._keepRegisterSession = keepRegisterSession;
 							return instance(error.config);
 						}
 					}
-					await handleUnauthorized(onUnauthorized);
+					if (!keepRegisterSession) await handleUnauthorized(onUnauthorized);
 					return Promise.reject({
 						error: {
 							status_code: 401,

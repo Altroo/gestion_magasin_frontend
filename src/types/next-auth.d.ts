@@ -52,5 +52,6 @@ export type tokenUser = {
 	name: string;
 	first_name: string;
 	last_name: string;
+	is_cash_register?: boolean;
 	image?: string | null;
 };

@@ -62,6 +62,7 @@ const LoginPageContent = () => {
 						const response: AccountPostLoginResponseType = await postApi(url, instance, {
 							email: values.email,
 							password: values.password,
+							check_only: true,
 						});
 						if (response.status === 200) {
 							await signIn('credentials', {

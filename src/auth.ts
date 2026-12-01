@@ -1,9 +1,13 @@
 import NextAuth from 'next-auth';
+import { encode } from 'next-auth/jwt';
 import Credentials from 'next-auth/providers/credentials';
 import z from 'zod';
 import { allowAnyInstance } from '@/utils/helpers';
 import { postApi } from '@/utils/apiHelpers';
 import type { AccountPostLoginResponseType } from '@/types/accountTypes';
+
+const PERSONAL_SESSION_MAX_AGE = 6 * 24 * 60 * 60;
+const REGISTER_SESSION_MAX_AGE = 365 * 24 * 60 * 60;
 
 const getAuthCookies = (prefix: string) => {
 	const secure = process.env.NEXTAUTH_URL?.startsWith('https://') ?? process.env.NODE_ENV === 'production';
@@ -114,11 +118,12 @@ export const { handlers, auth } = NextAuth({
 								first_name: user.first_name,
 								last_name: user.last_name,
 								image: null,
+								is_cash_register: user.is_cash_register,
 							},
 							access,
 							access_expiration,
 							refresh,
-							refresh_expiration,
+							refresh_expiration: refresh_expiration ?? '',
 						};
 					} else {
 						return null;
@@ -176,7 +181,7 @@ export const { handlers, auth } = NextAuth({
 							access,
 							access_expiration,
 							refresh,
-							refresh_expiration,
+							refresh_expiration: refresh_expiration ?? '',
 						};
 					}
 				} catch (error) {
@@ -191,11 +196,14 @@ export const { handlers, auth } = NextAuth({
 	secret: process.env.NEXTAUTH_SECRET, // Ensure this is set securely
 	session: {
 		strategy: 'jwt', // Persist the session using JWTs
-		maxAge: 6 * 24 * 60 * 60,    // 6 days — safely within 7-day backend refresh window
+		maxAge: REGISTER_SESSION_MAX_AGE,
 		updateAge: 60 * 60, // Update JWT every 1 hour
 	},
 	jwt: {
-		maxAge: 6 * 24 * 60 * 60,    // 6 days
+		encode: (params) => encode({
+			...params,
+			maxAge: params.token?.user?.is_cash_register ? REGISTER_SESSION_MAX_AGE : PERSONAL_SESSION_MAX_AGE,
+		}),
 	},
 
 	cookies: getAuthCookies('ebh-gestion-magasin'),
@@ -203,6 +211,13 @@ export const { handlers, auth } = NextAuth({
 	pages: {
 		signIn: '/login',
 		error: '/login',
+	},
+	events: {
+		async signOut(event) {
+			if (!('token' in event) || !event.token?.user?.is_cash_register || !event.token.refresh) return;
+			const url = process.env.NEXT_PUBLIC_ACCOUNT_REFRESH_TOKEN?.replace(/token_refresh\/$/, 'cash-register/logout/');
+			if (url) await postApi(url, allowAnyInstance(), { refresh: event.token.refresh });
+		},
 	},
 
 	callbacks: {
@@ -294,12 +309,14 @@ export const { handlers, auth } = NextAuth({
 
 		async session({ session, token }) {
 			session.accessToken = String(token.access);
-			session.refreshToken = String(token.refresh);
+			session.refreshToken = token.user?.is_cash_register ? '' : String(token.refresh);
 			session.accessTokenExpiration = String(token.access_expiration);
 			session.refreshTokenExpiration = String(token.refresh_expiration);
 			// @ts-expect-error next-auth augmented AdapterUser extends User, creating an intersection type
 			session.user = token.user;
-			return session;
+			return token.user?.is_cash_register
+				? session
+				: { ...session, expires: new Date(Date.now() + PERSONAL_SESSION_MAX_AGE * 1000).toISOString() };
 		},
 	},
 	debug: process.env.NODE_ENV === 'development',

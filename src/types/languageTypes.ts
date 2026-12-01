@@ -205,6 +205,11 @@ export type TranslationDictionary = {
 		checkoutSeller: string;
 		checkoutConnectionError: string;
 		checkoutNoSellers: string;
+		checkoutCodeMissing: string;
+		saleCode: string;
+		confirmSaleCode: string;
+		setupSaleCode: string;
+		cashRegisterSignIn: string;
 		emptyCart: string;
 		scanFirstProduct: string;
 		productOutOfStock: (name: string) => string;
