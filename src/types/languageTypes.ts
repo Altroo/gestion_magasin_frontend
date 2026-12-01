@@ -208,6 +208,8 @@ export type TranslationDictionary = {
 		addCashier: string;
 		cashierName: string;
 		cashierCodeEmailed: string;
+		sendCashierCode: string;
+		sendCashierCodeTo: (email: string) => string;
 		cashierEmailError: string;
 		unlockCashiers: string;
 		cashRegisterPassword: string;

@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, type SubmitEvent } from 'react';
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
-import { Add as AddIcon } from '@mui/icons-material';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, TextField } from '@mui/material';
+import { Add as AddIcon, MailOutlined as MailOutlinedIcon } from '@mui/icons-material';
 import type { GridColDef } from '@mui/x-data-grid';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
 import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages/magasin/shared/page-layout';
 import StoreTabs, { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import TooltipTextCell from '@/components/shared/dataGridCells/tooltipTextCell';
 import { createBooleanFilterOperators } from '@/components/shared/dropdownFilter/dropdownFilter';
+import MobileActionsMenu from '@/components/shared/mobileActionsMenu/mobileActionsMenu';
 import PaginatedDataGrid from '@/components/shared/paginatedDataGrid/paginatedDataGrid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { useInitAccessToken } from '@/contexts/InitContext';
@@ -19,6 +20,10 @@ import type { SessionProps } from '@/types/_initTypes';
 import type { RegisterCashierType } from '@/types/gestionMagasinTypes';
 
 const cashiersUrl = (process.env.NEXT_PUBLIC_SALES_ROOT ?? '') + 'cashiers/';
+
+type CashierAction =
+	| { kind: 'add'; storeId: number }
+	| { kind: 'send'; storeId: number; cashier: RegisterCashierType };
 
 const CashiersClient = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
@@ -41,10 +46,24 @@ const CashiersClient = ({ session }: SessionProps) => {
 	const [unlockOpen, setUnlockOpen] = useState(false);
 	const [unlocking, setUnlocking] = useState(false);
 	const [unlockError, setUnlockError] = useState('');
-	const [formOpen, setFormOpen] = useState(false);
+	const [action, setAction] = useState<CashierAction | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState('');
 	const [success, setSuccess] = useState('');
+
+	const startAction = (nextAction: CashierAction) => {
+		setError('');
+		setSuccess('');
+		setUnlockError('');
+		setAction(nextAction);
+		if (!managementToken) setUnlockOpen(true);
+	};
+
+	const closeUnlock = () => {
+		if (unlocking) return;
+		setUnlockOpen(false);
+		setAction(null);
+	};
 
 	const columns: GridColDef<RegisterCashierType>[] = [
 		{
@@ -80,15 +99,24 @@ const CashiersClient = ({ session }: SessionProps) => {
 				/>
 			),
 		},
+		{
+			field: 'actions',
+			headerName: t.common.actions,
+			minWidth: 104,
+			sortable: false,
+			filterable: false,
+			disableExport: true,
+			renderCell: ({ row }) => storeId && !row.has_sale_code && (
+				<MobileActionsMenu actions={[{
+					label: t.magasin.sendCashierCode,
+					icon: <MailOutlinedIcon />,
+					onClick: () => startAction({ kind: 'send', storeId, cashier: row }),
+					color: 'primary',
+					disabled: cashiers.isFetching || !cashiers.currentData,
+				}]} />
+			),
+		},
 	];
-
-	const startAdd = () => {
-		setError('');
-		setSuccess('');
-		setUnlockError('');
-		if (managementToken) setFormOpen(true);
-		else setUnlockOpen(true);
-	};
 
 	const unlock = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -103,7 +131,6 @@ const CashiersClient = ({ session }: SessionProps) => {
 			setManagementToken(data.management_token);
 			setError('');
 			setUnlockOpen(false);
-			setFormOpen(true);
 		} catch (failure) {
 			const data = (failure as { error?: unknown } | null)?.error;
 			setUnlockError(extractApiErrorMessage({ data }, t.errors.genericError));
@@ -112,29 +139,37 @@ const CashiersClient = ({ session }: SessionProps) => {
 		}
 	};
 
-	const addCashier = async (event: SubmitEvent<HTMLFormElement>) => {
+	const submitAction = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (saving || !storeId) return;
+		if (saving || !action) return;
 		const form = event.currentTarget;
 		const fields = new FormData(form);
+		const url = action.kind === 'send' ? `${cashiersUrl}${action.cashier.id}/send-code/` : cashiersUrl;
+		const details = action.kind === 'add' ? { name: fields.get('name'), email: fields.get('email') } : {};
 		setSaving(true);
 		setError('');
 		setSuccess('');
 		try {
-			await isAuthenticatedInstance().post(cashiersUrl, {
-				name: fields.get('name'),
-				email: fields.get('email'),
+			await isAuthenticatedInstance().post(url, {
+				...details,
 				management_token: managementToken,
-			}, { params: { store: storeId }, timeout: 45000 });
+			}, { params: { store: action.storeId }, timeout: 45000 });
 			form.reset();
-			setFormOpen(false);
+			setAction(null);
 			setSuccess(t.magasin.cashierCodeEmailed);
-			void cashiers.refetch();
+			if (action.kind === 'send' && filterParams.has_sale_code === 'false' && paginationModel.page > 0) {
+				setPaginationModel((current) => ({ ...current, page: 0 }));
+			} else {
+				void cashiers.refetch();
+			}
 		} catch (failure) {
 			const data = (failure as { error?: { status_code?: number } } | null)?.error;
 			if (data?.status_code === 403) {
 				setManagementToken('');
 				setUnlockOpen(true);
+			}
+			if (action.kind === 'send' && (data?.status_code === 404 || data?.status_code === 409)) {
+				void cashiers.refetch();
 			}
 			setError(data?.status_code === 503 ? t.magasin.cashierEmailError : extractApiErrorMessage({ data }, t.errors.genericError));
 		} finally {
@@ -156,7 +191,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 				/>
 				<Stack direction="row" spacing={1} sx={{ ...magasinPageContentSx, alignItems: 'center', flexWrap: 'wrap' }}>
 					{storeId && (
-						<Button variant="contained" startIcon={<AddIcon fontSize="small" />} onClick={startAdd}>
+						<Button variant="contained" startIcon={<AddIcon fontSize="small" />} onClick={() => startAction({ kind: 'add', storeId })}>
 							{t.magasin.addCashier}
 						</Button>
 					)}
@@ -182,23 +217,31 @@ const CashiersClient = ({ session }: SessionProps) => {
 					toolbar={{ quickFilter: true, debounceMs: 500 }}
 				/>
 			</Box>
-			<Dialog open={formOpen} onClose={() => !saving && setFormOpen(false)} fullWidth maxWidth="xs">
-				<Box component="form" onSubmit={(event) => void addCashier(event)}>
-					<DialogTitle>{t.magasin.addCashier}</DialogTitle>
+			<Dialog open={!!action && !unlockOpen} onClose={() => !saving && setAction(null)} keepMounted fullWidth maxWidth="xs">
+				<Box component="form" onSubmit={(event) => void submitAction(event)}>
+					<DialogTitle>{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}</DialogTitle>
 					<DialogContent>
 						<Stack spacing={2} sx={{ pt: 1 }}>
-							<TextField name="name" label={t.magasin.cashierName} required disabled={saving} slotProps={{ htmlInput: { maxLength: 100 } }} autoFocus />
-							<TextField name="email" type="email" label={t.auth.emailAddress} required disabled={saving} slotProps={{ htmlInput: { maxLength: 254 } }} />
+							{action?.kind === 'send' ? (
+								<DialogContentText>{t.magasin.sendCashierCodeTo(action.cashier.email)}</DialogContentText>
+							) : action?.kind === 'add' && (
+								<>
+									<TextField name="name" label={t.magasin.cashierName} required disabled={saving} slotProps={{ htmlInput: { maxLength: 100 } }} autoFocus />
+									<TextField name="email" type="email" label={t.auth.emailAddress} required disabled={saving} slotProps={{ htmlInput: { maxLength: 254 } }} />
+								</>
+							)}
 							{error && <Alert severity="error">{error}</Alert>}
 						</Stack>
 					</DialogContent>
 					<DialogActions>
-						<Button onClick={() => setFormOpen(false)} disabled={saving}>{t.common.cancel}</Button>
-						<Button type="submit" variant="contained" disabled={saving}>{t.magasin.addCashier}</Button>
+						<Button onClick={() => setAction(null)} disabled={saving}>{t.common.cancel}</Button>
+						<Button type="submit" variant="contained" disabled={saving}>
+							{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}
+						</Button>
 					</DialogActions>
 				</Box>
 			</Dialog>
-			<Dialog open={unlockOpen} onClose={() => !unlocking && setUnlockOpen(false)} fullWidth maxWidth="xs">
+			<Dialog open={unlockOpen} onClose={closeUnlock} fullWidth maxWidth="xs">
 				<Box component="form" autoComplete="off" onSubmit={(event) => void unlock(event)}>
 					<DialogTitle>{t.magasin.unlockCashiers}</DialogTitle>
 					<DialogContent>
@@ -208,7 +251,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 						</Stack>
 					</DialogContent>
 					<DialogActions>
-						<Button onClick={() => setUnlockOpen(false)} disabled={unlocking}>{t.common.cancel}</Button>
+						<Button onClick={closeUnlock} disabled={unlocking}>{t.common.cancel}</Button>
 						<Button type="submit" variant="contained" disabled={unlocking}>{t.magasin.unlockCashiersButton}</Button>
 					</DialogActions>
 				</Box>
