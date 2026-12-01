@@ -6,11 +6,11 @@ import { profilApi } from '@/store/services/account';
 import { extractApiErrorMessage, isAuthenticatedInstance } from '@/utils/helpers';
 import { useAppDispatch, useLanguage } from '@/utils/hooks';
 
-type Props = { open: boolean; onClose: () => void };
+type Props = { open: boolean; onClose: () => void; offerLater?: boolean };
 
 const codeInput = { htmlInput: { inputMode: 'numeric' as const, maxLength: 4, pattern: '[0-9]{4}' } };
 
-export const SellerCodeDialog = ({ open, onClose }: Props) => {
+export const SellerCodeDialog = ({ open, onClose, offerLater }: Props) => {
 	const { t } = useLanguage();
 	const dispatch = useAppDispatch();
 	const [code, setCode] = useState('');
@@ -73,7 +73,7 @@ export const SellerCodeDialog = ({ open, onClose }: Props) => {
 					</Stack>
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={close} disabled={saving}>{t.common.cancel}</Button>
+					<Button onClick={close} disabled={saving}>{offerLater ? t.appUpdate.later : t.common.cancel}</Button>
 					<Button type="submit" variant="contained" disabled={saving || code.length !== 4 || confirmation !== code}>
 						{t.common.save}
 					</Button>
@@ -85,5 +85,5 @@ export const SellerCodeDialog = ({ open, onClose }: Props) => {
 
 export const SellerCodePrompt = () => {
 	const [open, setOpen] = useState(true);
-	return <SellerCodeDialog open={open} onClose={() => setOpen(false)} />;
+	return <SellerCodeDialog open={open} onClose={() => setOpen(false)} offerLater />;
 };

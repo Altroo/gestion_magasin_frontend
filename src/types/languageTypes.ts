@@ -209,6 +209,9 @@ export type TranslationDictionary = {
 		saleCode: string;
 		confirmSaleCode: string;
 		setupSaleCode: string;
+		changeSaleCode: string;
+		sellerCodeReady: string;
+		sellerCodePending: string;
 		cashRegisterSignIn: string;
 		emptyCart: string;
 		scanFirstProduct: string;

@@ -47,7 +47,6 @@ import StoreTabs, { useSelectedStore } from '@/components/pages/magasin/shared/s
 import PosCart from '@/components/pages/magasin/pos/pos-cart';
 import { useInitAccessToken } from '@/contexts/InitContext';
 import { getProfilState } from '@/store/selectors';
-import { SellerCodeDialog } from './seller-code-dialog';
 import { useCustomerDisplay } from '@/hooks/useCustomerDisplay';
 import { useReceiptPrinter } from '@/hooks/useReceiptPrinter';
 import {
@@ -180,7 +179,6 @@ const PosClient = ({ session }: SessionProps) => {
 	const [checkoutSellerId, setCheckoutSellerId] = useState<number>();
 	const [checkoutError, setCheckoutError] = useState('');
 	const [checkoutBusy, setCheckoutBusy] = useState(false);
-	const [sellerCodeSettingsOpen, setSellerCodeSettingsOpen] = useState(false);
 	const checkoutAttempt = useRef<{ cart: string; key: string } | null>(null);
 	const checkoutCodeInput = useRef<HTMLInputElement>(null);
 	const barcodeInputRef = useRef<HTMLInputElement | null>(null);
@@ -582,7 +580,7 @@ const PosClient = ({ session }: SessionProps) => {
 		return () => window.removeEventListener('keydown', listener, true);
 	}, []);
 
-	if (areStoresLoading) {
+	if (areStoresLoading || (!isCashRegister && profile?.id !== session?.user?.pk)) {
 		return (
 			<NavigationBar title={t.magasin.pos} compact>
 				<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -593,20 +591,19 @@ const PosClient = ({ session }: SessionProps) => {
 	}
 
 	if (!isCashRegister) {
+		const message = profile?.can_set_sale_code
+			? (profile.has_sale_code ? t.magasin.sellerCodeReady : t.magasin.sellerCodePending)
+			: t.magasin.cashRegisterSignIn;
 		return (
 			<NavigationBar title={t.magasin.pos} compact>
 				<Stack spacing={2} sx={{ ...magasinPageContainerSx, p: 2, alignItems: 'flex-start' }}>
-					<Alert severity="info">{t.magasin.cashRegisterSignIn}</Alert>
-					{profile.id === session?.user?.pk && profile.can_set_sale_code && !profile.default_password_set && (
-						<Button variant="contained" onClick={() => setSellerCodeSettingsOpen(true)}>{t.magasin.setupSaleCode}</Button>
-					)}
+					<Typography role="status">{message}</Typography>
 					{currentStoreOfflineQueue.length > 0 && (
 						<Button startIcon={<SyncIcon />} onClick={() => void syncQueue()} disabled={syncState.isLoading}>
 							{t.magasin.syncOffline} ({currentStoreOfflineQueue.length})
 						</Button>
 					)}
 				</Stack>
-				<SellerCodeDialog open={sellerCodeSettingsOpen} onClose={() => setSellerCodeSettingsOpen(false)} />
 			</NavigationBar>
 		);
 	}

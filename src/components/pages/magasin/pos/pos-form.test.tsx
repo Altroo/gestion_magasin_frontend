@@ -11,6 +11,7 @@ const mockScan = jest.fn().mockReturnValue({
 	unwrap: async () => ({ id: 5, reference: 'SKU', name: 'Article', counter_price: '25.00', available_stock: 3 }),
 });
 const mockStore = { id: 4, name: 'Magasin test' };
+const mockProfile = { current: {} };
 
 jest.mock('@/components/layouts/navigationBar/navigationBar', () => ({
 	__esModule: true,
@@ -35,7 +36,7 @@ jest.mock('@/hooks/useReceiptPrinter', () => ({
 jest.mock('@/utils/customerDisplay', () => ({ openCashDrawer: (...args: unknown[]) => mockOpenCashDrawer(...args) }));
 jest.mock('@/utils/hooks', () => ({
 	useAppDispatch: () => jest.fn(),
-	useAppSelector: () => ({}),
+	useAppSelector: () => mockProfile.current,
 	useLanguage: () => ({ t: fr, language: 'fr' }),
 	usePermission: () => ({ can_print: true }),
 	useToast: () => ({ onError: jest.fn(), onSuccess: jest.fn() }),
@@ -91,4 +92,13 @@ it('verifies the selected seller before printing and retries the same sale after
 	const [first, second] = mockPost.mock.calls.map(([, payload]) => payload);
 	expect(first).toMatchObject({ store: 4, seller_id: 2, code: '0427', idempotency_key: expect.any(String) });
 	expect(second).toEqual(first);
+});
+
+it.each([false, true])('shows personal code status without a setup button when configured is %s', (hasCode) => {
+	mockProfile.current = { id: 1, can_set_sale_code: true, has_sale_code: hasCode };
+	render(<PosClient session={{ user: { pk: 1 } } as AppSession} />);
+
+	expect(screen.getByRole('status')).toHaveTextContent(hasCode ? fr.magasin.sellerCodeReady : fr.magasin.sellerCodePending);
+	expect(screen.queryByRole('button', { name: fr.magasin.setupSaleCode })).toBeNull();
+	expect(screen.queryByText(fr.magasin.cashRegisterSignIn)).toBeNull();
 });

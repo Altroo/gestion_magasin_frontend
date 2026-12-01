@@ -3,7 +3,7 @@
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState, type FC } from 'react';
 import Styles from '@/styles/dashboard/settings/settings.module.sass';
-import { Box, Stack, useMediaQuery, useTheme, Alert } from '@mui/material';
+import { Box, Button, Stack, useMediaQuery, useTheme, Alert } from '@mui/material';
 import { setFormikAutoErrors } from '@/utils/helpers';
 import { useFormik } from 'formik';
 import { changePasswordSchema } from '@/utils/formValidationSchemas';
@@ -14,6 +14,7 @@ import PrimaryLoadingButton from '@/components/htmlElements/buttons/primaryLoadi
 import { useEditPasswordMutation } from '@/store/services/account';
 import ApiProgress from '@/components/formikElements/apiLoading/apiProgress/apiProgress';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
+import { SellerCodeDialog } from '@/components/pages/magasin/pos/seller-code-dialog';
 import { useToast, useAppSelector, useLanguage } from '@/utils/hooks';
 import { Edit as EditIcon, Lock as LockIcon } from '@mui/icons-material';
 import { getProfilState } from '@/store/selectors';
@@ -152,6 +153,8 @@ const PasswordClient: FC = () => {
 	const theme = useTheme();
 	const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 	const { t } = useLanguage();
+	const profile = useAppSelector(getProfilState);
+	const [sellerCodeOpen, setSellerCodeOpen] = useState(false);
 
 	return (
 		<Stack direction="column" sx={{ position: 'relative' }}>
@@ -167,6 +170,14 @@ const PasswordClient: FC = () => {
 					>
 						<Box sx={{ width: '100%' }}>
 							<FormikContent />
+							{profile?.can_set_sale_code && !profile.default_password_set && (
+								<Box sx={{ mt: 3 }}>
+									<Button variant="outlined" onClick={() => setSellerCodeOpen(true)}>
+										{profile.has_sale_code ? t.magasin.changeSaleCode : t.magasin.setupSaleCode}
+									</Button>
+									<SellerCodeDialog open={sellerCodeOpen} onClose={() => setSellerCodeOpen(false)} />
+								</Box>
+							)}
 						</Box>
 					</Box>
 				</main>
