@@ -29,7 +29,6 @@ type CashierAction =
 const CashierManagement = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
 	const { t } = useLanguage();
-	const isCashRegister = session?.user.is_cash_register === true;
 	const { defaultStore, memberships, isLoading: loadingStores } = useSelectedStore(token);
 	const [selectedStoreId, setSelectedStoreId] = useState<number>();
 	const storeId = memberships.find((membership) => membership.store.id === selectedStoreId)?.store.id ?? defaultStore?.id;
@@ -44,10 +43,6 @@ const CashierManagement = ({ session }: SessionProps) => {
 		ordering: sorting.ordering,
 		...filterParams,
 	}, { skip: !token || !storeId, refetchOnMountOrArgChange: true });
-	const [managementToken, setManagementToken] = useState('');
-	const [unlockOpen, setUnlockOpen] = useState(false);
-	const [unlocking, setUnlocking] = useState(false);
-	const [unlockError, setUnlockError] = useState('');
 	const [action, setAction] = useState<CashierAction | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState('');
@@ -56,15 +51,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 	const startAction = (nextAction: CashierAction) => {
 		setError('');
 		setSuccess('');
-		setUnlockError('');
 		setAction(nextAction);
-		if (isCashRegister && !managementToken) setUnlockOpen(true);
-	};
-
-	const closeUnlock = () => {
-		if (unlocking) return;
-		setUnlockOpen(false);
-		setAction(null);
 	};
 
 	const columns: GridColDef<RegisterCashierType>[] = [
@@ -120,27 +107,6 @@ const CashierManagement = ({ session }: SessionProps) => {
 		},
 	];
 
-	const unlock = async (event: SubmitEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		if (unlocking) return;
-		const form = event.currentTarget;
-		const password = new FormData(form).get('password');
-		form.reset();
-		setUnlocking(true);
-		setUnlockError('');
-		try {
-			const { data } = await isAuthenticatedInstance().post<{ management_token: string }>(cashiersUrl + 'unlock/', { password });
-			setManagementToken(data.management_token);
-			setError('');
-			setUnlockOpen(false);
-		} catch (failure) {
-			const data = (failure as { error?: unknown } | null)?.error;
-			setUnlockError(extractApiErrorMessage({ data }, t.errors.genericError));
-		} finally {
-			setUnlocking(false);
-		}
-	};
-
 	const submitAction = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (saving || !action) return;
@@ -152,10 +118,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 		setError('');
 		setSuccess('');
 		try {
-			await isAuthenticatedInstance().post(url, {
-				...details,
-				...(isCashRegister ? { management_token: managementToken } : {}),
-			}, { params: { store: action.storeId }, timeout: 45000 });
+			await isAuthenticatedInstance().post(url, details, { params: { store: action.storeId }, timeout: 45000 });
 			form.reset();
 			setAction(null);
 			setSuccess(t.magasin.cashierCodeEmailed);
@@ -166,10 +129,6 @@ const CashierManagement = ({ session }: SessionProps) => {
 			}
 		} catch (failure) {
 			const data = (failure as { error?: { status_code?: number } } | null)?.error;
-			if (isCashRegister && data?.status_code === 403) {
-				setManagementToken('');
-				setUnlockOpen(true);
-			}
 			if (action.kind === 'send' && (data?.status_code === 404 || data?.status_code === 409)) {
 				void cashiers.refetch();
 			}
@@ -219,7 +178,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 					toolbar={{ quickFilter: true, debounceMs: 500 }}
 				/>
 			</Box>
-			<Dialog open={!!action && !unlockOpen} onClose={() => !saving && setAction(null)} keepMounted fullWidth maxWidth="xs">
+			<Dialog open={!!action} onClose={() => !saving && setAction(null)} fullWidth maxWidth="xs">
 				<Box component="form" onSubmit={(event) => void submitAction(event)}>
 					<DialogTitle>{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}</DialogTitle>
 					<DialogContent>
@@ -243,21 +202,6 @@ const CashierManagement = ({ session }: SessionProps) => {
 					</DialogActions>
 				</Box>
 			</Dialog>
-			<Dialog open={unlockOpen} onClose={closeUnlock} fullWidth maxWidth="xs">
-				<Box component="form" autoComplete="off" onSubmit={(event) => void unlock(event)}>
-					<DialogTitle>{t.magasin.unlockCashiers}</DialogTitle>
-					<DialogContent>
-						<Stack spacing={2} sx={{ pt: 1 }}>
-							<TextField name="password" label={t.magasin.cashRegisterPassword} type="password" autoComplete="new-password" autoFocus required disabled={unlocking} />
-							{unlockError && <Alert severity="error">{unlockError}</Alert>}
-						</Stack>
-					</DialogContent>
-					<DialogActions>
-						<Button onClick={closeUnlock} disabled={unlocking}>{t.common.cancel}</Button>
-						<Button type="submit" variant="contained" disabled={unlocking}>{t.magasin.unlockCashiersButton}</Button>
-					</DialogActions>
-				</Box>
-			</Dialog>
 		</>
 	);
 };
@@ -267,7 +211,7 @@ const CashiersClient = ({ session }: SessionProps) => {
 
 	return (
 		<NavigationBar title={t.magasin.cashiers}>
-			<Protected allow={session?.user.is_cash_register === true}>
+			<Protected>
 				<CashierManagement session={session} />
 			</Protected>
 		</NavigationBar>

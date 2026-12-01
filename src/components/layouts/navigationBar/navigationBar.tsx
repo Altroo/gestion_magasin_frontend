@@ -150,7 +150,6 @@ const getNavigationMenu = (
 				icon: <PointOfSaleIcon />,
 				items: [
 					{ title: t.navigation.pos, label: t.navigation.pos, path: DASHBOARD_POS },
-					...(isCashRegister ? [{ title: t.magasin.cashiers, label: t.magasin.cashiers, path: DASHBOARD_CASHIERS }] : []),
 				],
 			},
 			...(!isCashRegister && {

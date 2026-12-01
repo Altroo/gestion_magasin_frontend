@@ -5,7 +5,7 @@ type NextUrlLike = { pathname: string };
 type ReqLike = {
 	nextUrl: NextUrlLike;
 	url: string;
-	auth?: { accessToken?: string | null } | null;
+	auth?: { accessToken?: string | null; user?: { is_cash_register?: boolean } } | null;
 };
 
 const NEXT_NEXT_SENTINEL = Symbol('next');
@@ -112,6 +112,16 @@ describe('auth middleware handler', () => {
 
 		expect(NextResponse.next).toHaveBeenCalled();
 		expect(result).toBe(NEXT_NEXT_SENTINEL);
+	});
+
+	it('redirects the shared Caisse account away from cashier management', () => {
+		const req: ReqLike = {
+			nextUrl: { pathname: '/dashboard/caissiers' },
+			url: 'https://example.com/dashboard/caissiers',
+			auth: { accessToken: 'token-123', user: { is_cash_register: true } },
+		};
+
+		expect(middlewareHandler(req)).toEqual(REDIRECT_SENTINEL('https://example.com/dashboard/caise'));
 	});
 
 	it('treats listed public paths exact match only', () => {

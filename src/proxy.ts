@@ -33,7 +33,7 @@ export default auth((req) => {
 	if (!isAuthorized) {
 		return NextResponse.redirect(new URL('/login', req.url));
 	}
-	if (req.auth?.user?.is_cash_register && !['/dashboard/caise', '/dashboard/caissiers', '/dashboard/changelog'].includes(pathname)) {
+	if (req.auth?.user?.is_cash_register && !['/dashboard/caise', '/dashboard/changelog'].includes(pathname)) {
 		return NextResponse.redirect(new URL('/dashboard/caise', req.url));
 	}
 

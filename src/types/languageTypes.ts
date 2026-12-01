@@ -211,9 +211,6 @@ export type TranslationDictionary = {
 		sendCashierCode: string;
 		sendCashierCodeTo: (email: string) => string;
 		cashierEmailError: string;
-		unlockCashiers: string;
-		cashRegisterPassword: string;
-		unlockCashiersButton: string;
 		checkoutConnectionError: string;
 		checkoutCodeMissing: string;
 		saleCode: string;
