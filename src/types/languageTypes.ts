@@ -201,6 +201,10 @@ export type TranslationDictionary = {
 		total: string;
 		confirmSale: string;
 		confirmAndPrint: string;
+		checkoutTitle: string;
+		checkoutSeller: string;
+		checkoutConnectionError: string;
+		checkoutNoSellers: string;
 		emptyCart: string;
 		scanFirstProduct: string;
 		productOutOfStock: (name: string) => string;

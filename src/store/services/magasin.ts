@@ -9,6 +9,7 @@ import type {
 	AttendancePayload,
 	AttendanceRecordType,
 	CategoryType,
+	CheckoutSellerType,
 	DashboardStatsType,
 	DashboardReportType,
 	EmployeeType,
@@ -648,6 +649,14 @@ export const magasinApi = createApi({
 			}),
 			providesTags: ['PaymentModes'],
 		}),
+		getCheckoutSellers: builder.query<CheckoutSellerType[], number>({
+			query: (store) => ({
+				url: `${process.env.NEXT_PUBLIC_SALES_ROOT}checkout/`,
+				method: 'GET',
+				params: { store },
+			}),
+			providesTags: ['Stores'],
+		}),
 		createSale: builder.mutation<SaleType, SaleCreatePayload>({
 			query: (data) => ({
 				url: process.env.NEXT_PUBLIC_SALES_ROOT,
@@ -871,6 +880,7 @@ export const {
 	useBulkDeleteStockBalancesMutation,
 	useBulkDeleteStockTransfersMutation,
 	useCreateSaleMutation,
+	useGetCheckoutSellersQuery,
 	useCreateStockAddRequestMutation,
 	useDeleteAttendanceRecordMutation,
 	useDeleteCategoryMutation,

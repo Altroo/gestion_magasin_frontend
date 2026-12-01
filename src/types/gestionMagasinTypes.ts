@@ -224,6 +224,8 @@ export type SaleType = {
 	promotion_lines: SalePromotionLineType[];
 };
 
+export type CheckoutSellerType = { id: number; name: string };
+
 export type SaleCreatePayload = {
 	store: number;
 	lines?: Array<{

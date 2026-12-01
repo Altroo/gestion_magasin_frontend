@@ -2,8 +2,9 @@
 
 import { OFFLINE_KEY, actionButtonSx } from '@/utils/rawData';
 import { runAsyncWithErrorHandler, runWithCleanup } from '@/utils/runWithCleanup';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react';
 import {
+	Alert,
 	Box,
 	Button,
 	Chip,
@@ -13,7 +14,9 @@ import {
 	DialogActions,
 	DialogContent,
 	DialogTitle,
+	MenuItem,
 	Stack,
+	TextField,
 	Typography,
 	ToggleButton,
 	ToggleButtonGroup,
@@ -46,7 +49,8 @@ import { useInitAccessToken } from '@/contexts/InitContext';
 import { useCustomerDisplay } from '@/hooks/useCustomerDisplay';
 import { useReceiptPrinter } from '@/hooks/useReceiptPrinter';
 import {
-	useCreateSaleMutation,
+	magasinApi,
+	useGetCheckoutSellersQuery,
 	useGetPaymentModesQuery,
 	useLazyScanProductQuery,
 	useSyncOfflineSalesMutation,
@@ -54,8 +58,8 @@ import {
 import { showPdfError } from '@/utils/pdfErrors';
 import { fetchPdfBlob } from '@/utils/apiHelpers';
 import { openCashDrawer } from '@/utils/customerDisplay';
-import { useLanguage, usePermission, useToast } from '@/utils/hooks';
-import { extractApiErrorMessage, setFormikAutoErrors } from '@/utils/helpers';
+import { useAppDispatch, useLanguage, usePermission, useToast } from '@/utils/hooks';
+import { extractApiErrorMessage, isAuthenticatedInstance, setFormikAutoErrors } from '@/utils/helpers';
 import { posScanSchema } from '@/utils/formValidationSchemas';
 import { textInputTheme } from '@/utils/themes';
 import type { SessionProps } from '@/types/_initTypes';
@@ -153,6 +157,7 @@ const getScanErrorPayload = (error: unknown) => {
 const PosClient = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
 	const { t, language } = useLanguage();
+	const dispatch = useAppDispatch();
 	const permissions = usePermission();
 	const { onSuccess, onError, onInfo } = useToast();
 	const { defaultStore, memberships, isLoading: areStoresLoading } = useSelectedStore(token);
@@ -167,6 +172,12 @@ const PosClient = ({ session }: SessionProps) => {
 	const [saleType, setSaleType] = useState<SaleMode>('normal');
 	const [lastWholesaleSaleId, setLastWholesaleSaleId] = useState<number | null>(null);
 	const [lastCompletedSale, setLastCompletedSale] = useState<CompletedSaleReceipt | null>(null);
+	const [checkoutOpen, setCheckoutOpen] = useState(false);
+	const [checkoutSellerId, setCheckoutSellerId] = useState<number>();
+	const [checkoutError, setCheckoutError] = useState('');
+	const [checkoutBusy, setCheckoutBusy] = useState(false);
+	const checkoutAttempt = useRef<{ cart: string; key: string } | null>(null);
+	const checkoutPasswordInput = useRef<HTMLInputElement>(null);
 	const barcodeInputRef = useRef<HTMLInputElement | null>(null);
 	const wedgeBufferRef = useRef('');
 	const wedgeLastKeyAtRef = useRef(0);
@@ -175,8 +186,10 @@ const PosClient = ({ session }: SessionProps) => {
 	const pendingScanCodesRef = useRef<string[]>([]);
 	const printer = useReceiptPrinter();
 	const [scanProduct, scanState] = useLazyScanProductQuery();
-	const [createSale, createState] = useCreateSaleMutation();
 	const [syncOffline, syncState] = useSyncOfflineSalesMutation();
+	const checkoutSellers = useGetCheckoutSellersQuery(storeId ?? 0, { skip: !token || !storeId });
+	const sellerOptions = checkoutSellers.currentData ?? [];
+	const checkoutSeller = sellerOptions.find((seller) => seller.id === (checkoutSellerId ?? session?.user.pk));
 	const { data: paymentModes, isLoading: arePaymentModesLoading } = useGetPaymentModesQuery(
 		{ page: 1, pageSize: 100, is_active: 'true' },
 		{ skip: !token },
@@ -353,17 +366,7 @@ const PosClient = ({ session }: SessionProps) => {
 			payment_mode: Number(effectivePaymentModeId),
 			paid_amount: String(total),
 			sale_type: effectiveSaleType,
-			idempotency_key: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`,
 		};
-	};
-
-	const queueOfflineSale = (salePayload: SaleCreatePayload) => {
-		setOfflineQueue((current) => {
-			const nextQueue = [...current, salePayload];
-			writeOfflineQueue(nextQueue);
-			return nextQueue;
-		});
-		onError(t.magasin.queuedOffline);
 	};
 
 	const focusBarcode = () => {
@@ -392,31 +395,55 @@ const PosClient = ({ session }: SessionProps) => {
 		);
 	};
 
-	const isConnectionFailure = (error: unknown) => {
-		const status = (error as { status?: string | number })?.status;
-		return (
-			status === 0 ||
-			status === 'FETCH_ERROR' ||
-			status === 'TIMEOUT_ERROR' ||
-			(typeof navigator !== 'undefined' && !navigator.onLine)
-		);
+	const openCheckout = () => {
+		setCheckoutSellerId(undefined);
+		setCheckoutError('');
+		setCheckoutOpen(true);
+		if (checkoutSellers.isError) void checkoutSellers.refetch();
 	};
 
-	const confirmSale = async () => {
+	const closeCheckout = () => {
+		if (saleInFlightRef.current) return;
+		setCheckoutOpen(false);
+		focusBarcode();
+	};
+
+	const confirmSale = async (event: SubmitEvent<HTMLFormElement>) => {
+		event.preventDefault();
 		if (saleInFlightRef.current || syncInFlightRef.current) {
 			return;
 		}
 		const salePayload = payload();
-		if (!salePayload || !selectedStore) {
+		const passwordInput = checkoutPasswordInput.current;
+		if (!salePayload || !selectedStore || !checkoutSeller || !passwordInput?.value) {
 			return;
 		}
+		const password = passwordInput.value;
+		passwordInput.value = '';
+		const cartSignature = JSON.stringify(salePayload);
+		const attemptKey =
+			checkoutAttempt.current?.cart === cartSignature
+				? checkoutAttempt.current.key
+				: (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
+		checkoutAttempt.current = { cart: cartSignature, key: attemptKey };
 		const receiptStore: ReceiptStore = selectedStore;
 		saleInFlightRef.current = true;
+		setCheckoutBusy(true);
+		setCheckoutError('');
+		let confirmed = false;
 		await runWithCleanup(
 			async () => {
 				await runAsyncWithErrorHandler(
 					async () => {
-						const sale = await createSale(salePayload).unwrap();
+						const { data: sale } = await isAuthenticatedInstance().post<SaleType>(
+							`${process.env.NEXT_PUBLIC_SALES_ROOT}checkout/`,
+							{ ...salePayload, idempotency_key: attemptKey, seller_id: checkoutSeller.id, password },
+							{ timeout: 15000 },
+						);
+						confirmed = true;
+						checkoutAttempt.current = null;
+						setCheckoutOpen(false);
+						dispatch(magasinApi.util.invalidateTags(['Sales', 'Stock']));
 						setLastWholesaleSaleId(sale.sale_type === 'wholesale' ? sale.id : null);
 						setLastCompletedSale({ sale, store: receiptStore });
 						setCart([]);
@@ -429,23 +456,24 @@ const PosClient = ({ session }: SessionProps) => {
 						}
 					},
 					async (error) => {
-						setLastWholesaleSaleId(null);
-						if (isConnectionFailure(error)) {
-							queueOfflineSale(salePayload);
-							setCart([]);
-						} else {
-							onError(extractApiErrorMessage(error, t.errors.genericError));
-						}
+						const data = (error as ScanError)?.error;
+						setCheckoutError(
+							data?.status_code === 0
+								? t.magasin.checkoutConnectionError
+								: extractApiErrorMessage({ data }, t.errors.genericError),
+						);
 					},
 				);
 			},
 			async () => {
 				saleInFlightRef.current = false;
+				setCheckoutBusy(false);
 				const pendingCodes = pendingScanCodesRef.current.splice(0);
 				for (const code of pendingCodes) {
 					await scanByCode(code);
 				}
-				focusBarcode();
+				if (confirmed) focusBarcode();
+				else window.requestAnimationFrame(() => checkoutPasswordInput.current?.focus());
 			},
 		);
 	};
@@ -515,6 +543,7 @@ const PosClient = ({ session }: SessionProps) => {
 		Boolean(scanFormik.errors.barcode) && (hasAttemptedScan || Boolean(scanFormik.values.barcode));
 
 	const handleScannerKey = useEffectEvent((event: KeyboardEvent) => {
+		if (checkoutOpen) return;
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = event.target as HTMLElement | null;
 		if (target === barcodeInputRef.current) return;
@@ -669,7 +698,7 @@ const PosClient = ({ session }: SessionProps) => {
 												type="button"
 												startIcon={<SyncIcon />}
 												onClick={() => void syncQueue()}
-												disabled={syncState.isLoading || createState.isLoading}
+												disabled={syncState.isLoading || checkoutBusy}
 												sx={{ ...actionButtonSx, minHeight: 44 }}
 											>
 												{currentStoreOfflineQueue.length}
@@ -751,7 +780,7 @@ const PosClient = ({ session }: SessionProps) => {
 															setSelectedPaymentModeId(String(mode.id));
 															focusBarcode();
 														}}
-														disabled={arePaymentModesLoading || createState.isLoading}
+													disabled={arePaymentModesLoading || checkoutBusy}
 														sx={{
 															...actionButtonSx,
 															minHeight: 64,
@@ -804,8 +833,8 @@ const PosClient = ({ session }: SessionProps) => {
 											type="button"
 											variant="contained"
 											startIcon={canPrintReceipt && printer.autoPrint ? <PrintIcon /> : <PointOfSaleIcon />}
-											disabled={!cart.length || !effectivePaymentModeId || createState.isLoading || syncState.isLoading}
-											onClick={() => void confirmSale()}
+											disabled={!cart.length || !effectivePaymentModeId || checkoutBusy || syncState.isLoading || scanState.isFetching}
+											onClick={openCheckout}
 											sx={{
 												...actionButtonSx,
 												minHeight: 72,
@@ -820,6 +849,65 @@ const PosClient = ({ session }: SessionProps) => {
 						</Box>
 					</Box>
 				</Box>
+
+				<Dialog open={checkoutOpen} onClose={closeCheckout} fullWidth maxWidth="xs" disableRestoreFocus>
+					<Box component="form" autoComplete="off" onSubmit={(event) => void confirmSale(event)}>
+						<DialogTitle>{t.magasin.checkoutTitle}</DialogTitle>
+						<DialogContent>
+							<Stack spacing={2} sx={{ pt: 1 }}>
+								{checkoutSellers.isFetching && !sellerOptions.length ? (
+									<CircularProgress size={24} aria-label={t.magasin.checkoutSeller} />
+								) : sellerOptions.length ? (
+									<>
+										<TextField
+											select
+											label={t.magasin.checkoutSeller}
+											value={checkoutSeller?.id ?? ''}
+											onChange={(event) => {
+												setCheckoutSellerId(Number(event.target.value));
+												setCheckoutError('');
+												const input = checkoutPasswordInput.current;
+												if (input) input.value = '';
+												window.requestAnimationFrame(() => input?.focus());
+											}}
+											disabled={checkoutBusy}
+											autoFocus={!checkoutSeller}
+										>
+											{sellerOptions.map((seller) => (
+												<MenuItem key={seller.id} value={seller.id}>
+													{seller.name}
+												</MenuItem>
+											))}
+										</TextField>
+										<TextField
+											label={t.auth.password}
+											type="password"
+											autoComplete="new-password"
+											inputRef={checkoutPasswordInput}
+											autoFocus={!!checkoutSeller}
+											disabled={checkoutBusy || !checkoutSeller}
+											slotProps={{ htmlInput: { maxLength: 4096 } }}
+											required
+										/>
+									</>
+								) : (
+									<Alert severity="error">
+										{checkoutSellers.isError ? t.magasin.checkoutConnectionError : t.magasin.checkoutNoSellers}
+									</Alert>
+								)}
+								{checkoutError && <Alert severity="error">{checkoutError}</Alert>}
+							</Stack>
+						</DialogContent>
+						<DialogActions>
+							<Button onClick={closeCheckout} disabled={checkoutBusy}>
+								{t.common.cancel}
+							</Button>
+							<Button type="submit" variant="contained" disabled={!checkoutSeller || checkoutBusy}>
+								{canPrintReceipt && printer.autoPrint ? t.magasin.confirmAndPrint : t.magasin.confirmSale}
+							</Button>
+						</DialogActions>
+					</Box>
+				</Dialog>
 
 				<Dialog
 					open={numericKeypadOpen}
