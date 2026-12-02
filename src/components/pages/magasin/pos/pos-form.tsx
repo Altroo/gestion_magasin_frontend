@@ -2,7 +2,7 @@
 
 import { OFFLINE_KEY, actionButtonSx } from '@/utils/rawData';
 import { runAsyncWithErrorHandler, runWithCleanup } from '@/utils/runWithCleanup';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react';
 import {
 	Alert,
 	Box,
@@ -89,9 +89,6 @@ export type CartLine = ProductCartLine | PromotionCartLine;
 type SaleMode = 'normal' | 'wholesale';
 type ReceiptStore = Pick<StoreType, 'id' | 'name' | 'address' | 'phone' | 'logo'>;
 type CompletedSaleReceipt = { sale: SaleType; store: ReceiptStore };
-const cashierBadgeDigits = 24;
-const checkoutCodePattern = `[0-9]{4}|[0-9]{${cashierBadgeDigits}}`;
-const validCheckoutCode = new RegExp(`^(?:${checkoutCodePattern})$`);
 
 type ScanErrorPayload = {
 	status_code?: number;
@@ -406,13 +403,14 @@ const PosClient = ({ session }: SessionProps) => {
 		focusBarcode();
 	};
 
-	const confirmSale = async () => {
+	const confirmSale = async (event: SubmitEvent<HTMLFormElement>) => {
+		event.preventDefault();
 		if (saleInFlightRef.current || syncInFlightRef.current) {
 			return;
 		}
 		const salePayload = payload();
 		const codeInput = checkoutCodeInput.current;
-		if (!salePayload || !selectedStore || !codeInput || !validCheckoutCode.test(codeInput.value)) {
+		if (!salePayload || !selectedStore || !codeInput || !/^[0-9]{4}$/.test(codeInput.value)) {
 			return;
 		}
 		const code = codeInput.value;
@@ -855,25 +853,18 @@ const PosClient = ({ session }: SessionProps) => {
 				</Box>
 
 				<Dialog open={checkoutOpen} onClose={closeCheckout} fullWidth maxWidth="xs" disableRestoreFocus>
-				<Box component="form" autoComplete="off" onSubmit={(event) => {
-					event.preventDefault();
-					void confirmSale();
-				}}>
+					<Box component="form" autoComplete="off" onSubmit={(event) => void confirmSale(event)}>
 						<DialogTitle>{t.magasin.checkoutTitle}</DialogTitle>
 						<DialogContent>
 							<Stack spacing={2} sx={{ pt: 1 }}>
 								<TextField
 									label={t.magasin.saleCode}
-									helperText={t.magasin.scanCashierBadge}
 									type="password"
 									autoComplete="new-password"
 									inputRef={checkoutCodeInput}
 									autoFocus
 									disabled={checkoutBusy}
-									onChange={(event) => {
-										if (event.target.value.length === cashierBadgeDigits) void confirmSale();
-									}}
-									slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: cashierBadgeDigits, pattern: checkoutCodePattern } }}
+									slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4, pattern: '[0-9]{4}' } }}
 									required
 								/>
 								{checkoutError && <Alert severity="error">{checkoutError}</Alert>}

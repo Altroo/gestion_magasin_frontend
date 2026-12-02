@@ -210,12 +210,6 @@ export type TranslationDictionary = {
 		cashierCodeEmailed: string;
 		sendCashierCode: string;
 		sendCashierCodeTo: (email: string) => string;
-		printCashierBadge: string;
-		cashierBadgePrintSize: (name: string) => string;
-		cashierBadgeReplacement: string;
-		cashierBadgePopupBlocked: string;
-		cashierBadgeError: string;
-		scanCashierBadge: string;
 		cashierEmailError: string;
 		checkoutConnectionError: string;
 		checkoutCodeMissing: string;
