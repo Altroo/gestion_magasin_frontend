@@ -225,7 +225,14 @@ export type SaleType = {
 	promotion_lines: SalePromotionLineType[];
 };
 
-export type RegisterCashierType = { id: number; name: string; email: string; has_sale_code: boolean };
+export type RegisterCashierType = {
+	id: number;
+	name: string;
+	email: string;
+	has_sale_code: boolean;
+	can_print_badge: boolean;
+	has_badge: boolean;
+};
 
 export type SaleCreatePayload = {
 	store: number;

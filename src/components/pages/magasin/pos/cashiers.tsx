@@ -2,7 +2,7 @@
 
 import { useState, type SubmitEvent } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, TextField } from '@mui/material';
-import { Add as AddIcon, MailOutlined as MailOutlinedIcon } from '@mui/icons-material';
+import { Add as AddIcon, MailOutlined as MailOutlinedIcon, PrintOutlined as PrintOutlinedIcon } from '@mui/icons-material';
 import type { GridColDef } from '@mui/x-data-grid';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
 import { Protected } from '@/components/layouts/protected/protected';
@@ -24,7 +24,7 @@ const cashiersUrl = (process.env.NEXT_PUBLIC_SALES_ROOT ?? '') + 'cashiers/';
 
 type CashierAction =
 	| { kind: 'add'; storeId: number }
-	| { kind: 'send'; storeId: number; cashier: RegisterCashierType };
+	| { kind: 'send' | 'badge'; storeId: number; cashier: RegisterCashierType };
 
 const CashierManagement = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
@@ -95,14 +95,25 @@ const CashierManagement = ({ session }: SessionProps) => {
 			sortable: false,
 			filterable: false,
 			disableExport: true,
-			renderCell: ({ row }) => storeId && !row.has_sale_code && (
-				<MobileActionsMenu actions={[{
-					label: t.magasin.sendCashierCode,
-					icon: <MailOutlinedIcon />,
-					onClick: () => startAction({ kind: 'send', storeId, cashier: row }),
-					color: 'primary',
-					disabled: cashiers.isFetching || !cashiers.currentData,
-				}]} />
+			renderCell: ({ row }) => storeId && (!row.has_sale_code || row.can_print_badge) && (
+				<MobileActionsMenu actions={[
+					{
+						label: t.magasin.sendCashierCode,
+						icon: <MailOutlinedIcon />,
+						onClick: () => startAction({ kind: 'send', storeId, cashier: row }),
+						color: 'primary',
+						show: !row.has_sale_code,
+						disabled: cashiers.isFetching || !cashiers.currentData,
+					},
+					{
+						label: t.magasin.printCashierBadge,
+						icon: <PrintOutlinedIcon />,
+						onClick: () => startAction({ kind: 'badge', storeId, cashier: row }),
+						color: 'primary',
+						show: row.can_print_badge === true,
+						disabled: cashiers.isFetching || !cashiers.currentData,
+					},
+				]} />
 			),
 		},
 	];
@@ -110,6 +121,35 @@ const CashierManagement = ({ session }: SessionProps) => {
 	const submitAction = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (saving || !action) return;
+		if (action.kind === 'badge') {
+			const preview = window.open('', '_blank');
+			if (!preview) {
+				setError(t.magasin.cashierBadgePopupBlocked);
+				return;
+			}
+			preview.opener = null;
+			setSaving(true);
+			setError('');
+			try {
+				const { data } = await isAuthenticatedInstance().post<Blob>(
+					`${cashiersUrl}${action.cashier.id}/badge/`,
+					{},
+					{ params: { store: action.storeId }, responseType: 'blob', timeout: 15000 },
+				);
+				const url = URL.createObjectURL(data);
+				preview.location.replace(url);
+				window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+				setAction(null);
+				void cashiers.refetch();
+			} catch {
+				preview.close();
+				setError(t.magasin.cashierBadgeError);
+				void cashiers.refetch();
+			} finally {
+				setSaving(false);
+			}
+			return;
+		}
 		const form = event.currentTarget;
 		const fields = new FormData(form);
 		const url = action.kind === 'send' ? `${cashiersUrl}${action.cashier.id}/send-code/` : cashiersUrl;
@@ -137,6 +177,9 @@ const CashierManagement = ({ session }: SessionProps) => {
 			setSaving(false);
 		}
 	};
+
+	const actionLabel = action?.kind === 'badge' ? t.magasin.printCashierBadge
+		: action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier;
 
 	return (
 		<>
@@ -180,9 +223,17 @@ const CashierManagement = ({ session }: SessionProps) => {
 			</Box>
 			<Dialog open={!!action} onClose={() => !saving && setAction(null)} fullWidth maxWidth="xs">
 				<Box component="form" onSubmit={(event) => void submitAction(event)}>
-					<DialogTitle>{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}</DialogTitle>
+					<DialogTitle>{actionLabel}</DialogTitle>
 					<DialogContent>
 						<Stack spacing={2} sx={{ pt: 1 }}>
+							{action?.kind === 'badge' && (
+								<>
+									<DialogContentText>{t.magasin.cashierBadgePrintSize(action.cashier.name)}</DialogContentText>
+									{action.cashier.has_badge && (
+										<Alert severity="warning">{t.magasin.cashierBadgeReplacement}</Alert>
+									)}
+								</>
+							)}
 							{action?.kind === 'send' ? (
 								<DialogContentText>{t.magasin.sendCashierCodeTo(action.cashier.email)}</DialogContentText>
 							) : action?.kind === 'add' && (
@@ -197,7 +248,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 					<DialogActions>
 						<Button onClick={() => setAction(null)} disabled={saving}>{t.common.cancel}</Button>
 						<Button type="submit" variant="contained" disabled={saving}>
-							{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}
+							{actionLabel}
 						</Button>
 					</DialogActions>
 				</Box>
