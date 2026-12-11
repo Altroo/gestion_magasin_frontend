@@ -50,7 +50,7 @@ function ExportToolbar({ csvOptions, ...props }: GridToolbarProps) {
 			<GridToolbar
 				{...props}
 				csvOptions={{ ...csvOptions, disableToolbarButton: true }}
-				additionalExportMenuItems={(closeMenu) => [
+				additionalExportMenuItems={csvOptions?.disableToolbarButton ? undefined : (closeMenu) => [
 					<MenuItem key="csv" disabled={busy} onClick={() => void download('csv', closeMenu)}>
 						{t.common.downloadGridCsv}
 					</MenuItem>,

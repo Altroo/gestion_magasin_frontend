@@ -64,6 +64,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 	const selectedMembership = memberships.find((membership) => membership.store.id === storeId);
 	const isMbrSouth = selectedMembership?.store.code === 'mbr-south';
 	const canManageStore = roleCanManage(selectedMembership?.role.code);
+	const canExportAttendance = permissions.can_create && canManageStore;
 	const [paginationModel, setPaginationModel, sorting] = useDataGridPagination(10, '', { store_id: storeId });
 	const [searchTerm, setSearchTerm] = useState('');
 	const [filterModel, setFilterModel] = useState<GridFilterModel>({ items: [], logicOperator: GridLogicOperator.And });
@@ -479,12 +480,12 @@ const AttendanceClient = ({ session }: SessionProps) => {
 						filterModel={filterModel}
 						onFilterModelChange={setFilterModel}
 						onCustomFilterParamsChange={setCustomFilterParams}
-						toolbar={{ quickFilter: true, debounceMs: 500, disableCsvExport: true }}
+						toolbar={{ quickFilter: true, debounceMs: 500, disableDownloads: !canExportAttendance, disablePrint: true }}
 						checkboxSelection={permissions.can_delete && canManageStore}
 						selectedIds={selectedIds}
 						onSelectionChange={setSelectedIds}
 						toolbarActions={
-							permissions.can_create && canManageStore ? (
+							canExportAttendance ? (
 								<>
 									<DarkTooltip title={t.magasin.importPointageGuideEmail}>
 										<IconButton size="small" disabled={sendGuideState.isLoading} onClick={handleSendImportGuide}>

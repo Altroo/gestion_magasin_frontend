@@ -6,6 +6,7 @@ import { DesktopTimePicker } from '@mui/x-date-pickers/DesktopTimePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { renderTimeViewClock } from '@mui/x-date-pickers/timeViewRenderers';
+import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { formatLocalDate } from '@/utils/helpers';
 import { FORM_FIELD_HEIGHT, FORM_FIELD_RADIUS, textInputTheme } from '@/utils/themes';
@@ -25,6 +26,7 @@ type PickerFieldProps = {
 };
 
 const inputTheme = textInputTheme();
+const dateInputFormat = 'dd/MM/yyyy';
 
 const pickerTextFieldSx = {
 	'& .MuiOutlinedInput-root, & .MuiPickersOutlinedInput-root': {
@@ -118,6 +120,11 @@ const parseDateValue = (value?: string | null): Date | null => {
 	return Number.isNaN(date.getTime()) ? null : date;
 };
 
+export const formatMuiFormikDateValue = (value?: string | null): string => {
+	const date = parseDateValue(value);
+	return date ? format(date, dateInputFormat) : '';
+};
+
 const parseTimeValue = (value?: string | null): Date | null => {
 	if (!value) return null;
 	const [hours, minutes] = value.split(':').map(Number);
@@ -172,7 +179,7 @@ export const MuiFormikDatePicker = (props: PickerFieldProps) => (
 		<LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fr}>
 			<DatePicker
 				label={props.variant === 'grid' ? undefined : props.label}
-				format="dd/MM/yyyy"
+				format={dateInputFormat}
 				value={parseDateValue(props.value)}
 				onChange={(date) => props.onChange(date ? formatLocalDate(date) : '')}
 				slotProps={{

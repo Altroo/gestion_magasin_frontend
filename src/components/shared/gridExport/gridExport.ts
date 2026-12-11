@@ -66,7 +66,7 @@ export function createGridCsv({ columns, rows }: ExportTable, delimiter = ';') {
 			typeof value === 'string' &&
 			text !== '-' &&
 			/^(?:\s*[=+\-@]|[\r\n\t])/.test(text) &&
-			!/^[+\-]\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?$/.test(text);
+			!/^[+\-](?:\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)(?:[ \u00a0\u202f](?:MAD|EUR|USD|Dhs|avail\.|dispo\.)|[ \u00a0\u202f]?%)?(?![\s\S])/.test(text);
 		return '"' + (formula ? "'" : '') + text.replaceAll('"', '""') + '"';
 	};
 	return (

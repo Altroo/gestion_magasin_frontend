@@ -28,4 +28,13 @@ describe('grid CSV export', () => {
 			}),
 		).toBe('\uFEFF"Valeur"\r\n"\' =1+1"\r\n"+3,000"\r\n"-6\u202f500,000"\r\n"-"\r\n"0"');
 	});
+
+	it('preserves signed amounts and percentages and escapes formula-like extensions', () => {
+		expect(
+			createGridCsv({
+				columns: [{ title: 'Montant', image: false, width: 100 }],
+				rows: [['-6\u202f500,00 MAD'], ['+12,50 Dhs'], ['-1,250.50 EUR'], ['-12.50%'], ['-12 dispo.'], ['-12,50 MAD+2'], ['-12,50 MAD\t']],
+			}),
+		).toBe('\uFEFF"Montant"\r\n"-6\u202f500,00 MAD"\r\n"+12,50 Dhs"\r\n"-1,250.50 EUR"\r\n"-12.50%"\r\n"-12 dispo."\r\n"\'-12,50 MAD+2"\r\n"\'-12,50 MAD\t"');
+	});
 });

@@ -46,7 +46,7 @@ import { toFormikValidationSchema } from 'zod-formik-adapter';
 import ApiAlert from '@/components/formikElements/apiLoading/apiAlert/apiAlert';
 import ApiProgress from '@/components/formikElements/apiLoading/apiProgress/apiProgress';
 import CustomAutoCompleteSelect from '@/components/formikElements/customAutoCompleteSelect/customAutoCompleteSelect';
-import { MuiFormikDatePicker } from '@/components/formikElements/muiPickers/muiPickers';
+import { formatMuiFormikDateValue, MuiFormikDatePicker } from '@/components/formikElements/muiPickers/muiPickers';
 import CustomTextInput from '@/components/formikElements/customTextInput/customTextInput';
 import PrimaryLoadingButton from '@/components/htmlElements/buttons/primaryLoadingButton/primaryLoadingButton';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
@@ -327,6 +327,7 @@ const CatalogFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'expiration_date',
+			valueFormatter: formatMuiFormikDateValue,
 			headerName: t.magasin.expirationDate,
 			flex: 0.95,
 			minWidth: 180,

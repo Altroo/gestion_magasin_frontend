@@ -81,6 +81,19 @@ describe('PaginatedDataGrid', () => {
 		expect(screen.queryByTestId('api-progress')).not.toBeInTheDocument();
 	});
 
+	it('respects download permissions and retains both formats when downloads are enabled', () => {
+		const toolbar = { ...defaultProps.toolbar, disablePrint: true };
+		const { rerender } = render(
+			<PaginatedDataGrid<RowType> {...defaultProps} toolbar={{ ...toolbar, disableDownloads: true }} />,
+		);
+		expect(screen.queryByRole('button', { name: 'Exporter' })).not.toBeInTheDocument();
+
+		rerender(<PaginatedDataGrid<RowType> {...defaultProps} toolbar={toolbar} />);
+		fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
+		expect(screen.getByRole('menuitem', { name: 'Télécharger en CSV' })).toBeInTheDocument();
+		expect(screen.getByRole('menuitem', { name: 'Télécharger en Excel' })).toBeInTheDocument();
+	});
+
 	it('updates search term when quick filter changes', () => {
 		const setSearchTermMock = jest.fn();
 

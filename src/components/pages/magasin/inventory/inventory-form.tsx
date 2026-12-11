@@ -317,6 +317,7 @@ const InventoryFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'expected_quantity',
+			valueFormatter: (value: string) => value || '0',
 			headerName: t.magasin.expectedQuantity,
 			width: 170,
 			align: 'center',
@@ -328,6 +329,7 @@ const InventoryFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'counted_quantity',
+			valueFormatter: (value: string) => value || '0',
 			headerName: t.magasin.countedQuantity,
 			width: 170,
 			align: 'center',

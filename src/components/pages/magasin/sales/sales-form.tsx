@@ -499,7 +499,7 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 		},
 		{
 			field: 'total',
-			valueFormatter: (_value: unknown, row: SaleLineGridRow) => formatNumber(String(Number(row.quantity || 0) * Number(row.unit_price || 0))),
+			valueFormatter: (value: number) => `${formatNumber(value)} Dhs`,
 			headerName: t.magasin.total,
 			width: 120,
 			align: 'left',
@@ -512,7 +512,7 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 						fontWeight: 600,
 					}}
 				>
-					{formatNumber(String(Number(params.row.quantity || 0) * Number(params.row.unit_price || 0)))} Dhs
+					{params.formattedValue}
 				</Typography>
 			),
 		},
