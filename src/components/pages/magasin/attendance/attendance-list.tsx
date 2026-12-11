@@ -306,6 +306,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'date',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.date,
 			flex: 0.9,
 			minWidth: 130,
@@ -335,6 +336,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 140,
@@ -344,6 +346,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'clock_in',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.clockIn,
 			flex: 0.8,
 			minWidth: 110,
@@ -353,6 +356,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'clock_out',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.clockOut,
 			flex: 0.8,
 			minWidth: 110,
@@ -362,6 +366,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'shift',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.shift,
 			flex: 0.8,
 			minWidth: 120,
@@ -372,6 +377,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'hours_worked',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.hours,
 			flex: 0.8,
 			minWidth: 110,
@@ -382,6 +388,7 @@ const AttendanceClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.status,
 			flex: 0.8,
 			minWidth: 120,

@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { EMPTY_SALE_LINE as emptyLine } from '@/utils/rawData';
 import { runWithCleanup } from '@/utils/runWithCleanup';
@@ -33,7 +34,7 @@ import {
 	Subject as RemarkIcon,
 	Warning as WarningIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
+import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getIn, useFormik } from 'formik';
@@ -342,6 +343,7 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 	const lineColumns: GridColDef<SaleLineGridRow>[] = [
 		{
 			field: 'type',
+			valueFormatter: (value: string) => value === 'promotion' ? t.magasin.promotion : t.magasin.product,
 			headerName: t.magasin.lineType,
 			width: 145,
 			sortable: false,
@@ -371,6 +373,11 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 		},
 		{
 			field: 'item',
+			valueFormatter: (_value: unknown, row: SaleLineGridRow) => {
+				if (row.type === 'promotion') return promotionOptions.find((option) => String(option.id) === row.promotion)?.name ?? '';
+				const product = productOptions.find((option) => String(option.id) === row.product);
+				return product ? productLabel(product) : '';
+			},
 			headerName: t.magasin.product,
 			flex: 1.5,
 			minWidth: 260,
@@ -492,6 +499,7 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 		},
 		{
 			field: 'total',
+			valueFormatter: (_value: unknown, row: SaleLineGridRow) => formatNumber(String(Number(row.quantity || 0) * Number(row.unit_price || 0))),
 			headerName: t.magasin.total,
 			width: 120,
 			align: 'left',
@@ -739,7 +747,7 @@ const SalesFormClient = ({ session, storeId: initialStoreId }: Props) => {
 												</Stack>
 												<Divider sx={{ mb: 3 }} />
 												<Box sx={{ width: '100%' }}>
-													<DataGrid<SaleLineGridRow>
+													<ExportableDataGrid<SaleLineGridRow>
 														rows={lineRows}
 														columns={lineColumns}
 														showToolbar

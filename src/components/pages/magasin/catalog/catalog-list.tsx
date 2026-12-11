@@ -185,6 +185,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'reference',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.reference,
 			flex: 1,
 			minWidth: 120,
@@ -198,6 +199,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'barcode',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.barcodeValue,
 			flex: 1,
 			minWidth: 130,
@@ -230,6 +232,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'category_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.category,
 			flex: 1,
 			minWidth: 130,
@@ -239,6 +242,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'unit_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.unit,
 			flex: 0.8,
 			minWidth: 110,
@@ -248,6 +252,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'counter_price',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.counterPrice,
 			flex: 0.9,
 			minWidth: 120,
@@ -260,6 +265,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'available_stock',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.currentStock,
 			flex: 0.8,
 			minWidth: 120,
@@ -270,6 +276,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'min_stock',
+			valueFormatter: (value: string | null, row: { default_stock_alert: string }) => value ?? row.default_stock_alert,
 			headerName: t.magasin.minimumStock,
 			flex: 0.8,
 			minWidth: 130,
@@ -280,6 +287,7 @@ const CatalogClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'is_active',
+			valueFormatter: (value: boolean) => value ? t.users.active : t.users.inactive,
 			headerName: t.users.active,
 			flex: 0.7,
 			minWidth: 100,

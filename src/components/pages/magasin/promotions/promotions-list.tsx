@@ -177,6 +177,7 @@ const PromotionsListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'selling_price',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.sellingPrice,
 			flex: 0.8,
 			minWidth: 130,
@@ -188,6 +189,7 @@ const PromotionsListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string) => value === 'active' ? t.magasin.activePromotion : t.magasin.expiredPromotion,
 			headerName: t.magasin.status,
 			flex: 0.7,
 			minWidth: 130,
@@ -195,6 +197,7 @@ const PromotionsListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'start_date',
+			valueFormatter: (value: string | null) => value ? formatDate(value) : '-',
 			headerName: t.magasin.startDate,
 			flex: 0.8,
 			minWidth: 120,
@@ -204,6 +207,7 @@ const PromotionsListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'end_date',
+			valueFormatter: (value: string | null) => value ? formatDate(value) : '-',
 			headerName: t.magasin.endDate,
 			flex: 0.8,
 			minWidth: 120,

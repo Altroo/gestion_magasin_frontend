@@ -1,5 +1,6 @@
 'use client';
 
+import { magasinStatusLabel } from '@/components/pages/magasin/shared/status-labels';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -137,6 +138,7 @@ const InventoryListClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'code',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.reference,
 			flex: 0.8,
 			minWidth: 130,
@@ -155,6 +157,7 @@ const InventoryListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 140,
@@ -164,6 +167,7 @@ const InventoryListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'inventory_date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.magasin.inventoryCountDate,
 			flex: 0.8,
 			minWidth: 140,
@@ -173,6 +177,7 @@ const InventoryListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.status,
 			flex: 0.7,
 			minWidth: 140,

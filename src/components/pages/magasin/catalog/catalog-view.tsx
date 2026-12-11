@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { isValidElement, useState, type ReactNode } from 'react';
@@ -31,7 +32,7 @@ import {
 	QrCodeScanner as QrCodeScannerIcon,
 	Straighten as StraightenIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { type GridColDef } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import ActionModals from '@/components/htmlElements/modals/actionModal/actionModals';
@@ -150,6 +151,7 @@ const CatalogViewClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'expiration_date',
+			valueFormatter: (value: string | null) => formatDateShort(value),
 			headerName: t.magasin.expirationDate,
 			flex: 1,
 			minWidth: 180,
@@ -157,6 +159,7 @@ const CatalogViewClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'requires_expiration_date',
+			valueFormatter: (value: boolean) => value ? t.common.yes : t.common.no,
 			headerName: t.magasin.expirationTracking,
 			flex: 1,
 			minWidth: 220,
@@ -164,6 +167,7 @@ const CatalogViewClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'shelf_life_days',
+			valueFormatter: (value: number | null) => value ?? '-',
 			headerName: t.magasin.shelfLifeDays,
 			flex: 0.8,
 			minWidth: 180,
@@ -385,7 +389,7 @@ const CatalogViewClient = ({ session, id }: Props) => {
 											/>
 											<Divider />
 											<Box sx={{ width: '100%', mt: 2 }}>
-													<DataGrid<StockTrackingGridRow>
+													<ExportableDataGrid<StockTrackingGridRow>
 													rows={stockTrackingRows}
 													columns={stockTrackingColumns}
 													localeText={frFR.components.MuiDataGrid.defaultProps.localeText}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import type { DataGridSorting } from './useDataGridPagination';
 
 import { Dispatch, SetStateAction, useState, useEffect, useRef, type ReactNode } from 'react';
@@ -7,7 +8,7 @@ import { Badge, Box, Button, CircularProgress, Stack, Typography } from '@mui/ma
 import { ThemeProvider } from '@/providers/scopedThemeProvider';
 import { ViewColumn as ViewColumnIcon, FilterList as FilterListIcon } from '@mui/icons-material';
 import type { GridColDef, GridFilterModel, GridRowSelectionModel, GridRowId, GridRowParams } from '@mui/x-data-grid';
-import { DataGrid, GridSlotProps, ColumnsPanelTrigger, ToolbarButton, GridLogicOperator } from '@mui/x-data-grid';
+import { GridSlotProps, ColumnsPanelTrigger, ToolbarButton, GridLogicOperator } from '@mui/x-data-grid';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getDefaultTheme } from '@/utils/themes';
 import { useLanguage } from '@/utils/hooks';
@@ -443,7 +444,7 @@ const PaginatedDataGrid = <T,>({
 								</Box>
 							)}
 
-							<DataGrid
+							<ExportableDataGrid
 								rows={rows}
 								columns={columns}
 								loading={isLoading}

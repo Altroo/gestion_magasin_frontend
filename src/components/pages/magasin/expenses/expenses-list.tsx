@@ -204,6 +204,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 140,
@@ -213,6 +214,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'category_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.expenseCategory,
 			flex: 1,
 			minWidth: 140,
@@ -222,6 +224,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'expense_date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.magasin.date,
 			flex: 0.8,
 			minWidth: 120,
@@ -231,6 +234,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'payment_mode',
+			valueFormatter: (value: string, row: { payment_mode_name?: string | null }) => row.payment_mode_name ?? expensePaymentModeLabel(t, value, paymentModes?.results),
 			headerName: t.magasin.paymentMode,
 			flex: 0.9,
 			minWidth: 130,
@@ -242,6 +246,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'payment_status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.paymentStatus,
 			flex: 0.8,
 			minWidth: 140,
@@ -249,6 +254,7 @@ const ExpensesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'amount',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.expenseAmount,
 			flex: 0.8,
 			minWidth: 120,

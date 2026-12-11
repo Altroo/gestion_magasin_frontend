@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { EMPTY_PURCHASE_LINE as emptyLine } from '@/utils/rawData';
 import { useState, type MouseEvent } from 'react';
@@ -32,7 +33,7 @@ import {
 	Storefront as StorefrontIcon,
 	Warning as WarningIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
+import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getIn, useFormik } from 'formik';
@@ -237,6 +238,10 @@ const PurchasesFormClient = ({ session, id }: Props) => {
 	const lineColumns: GridColDef<PurchaseLineGridRow>[] = [
 		{
 			field: 'product',
+			valueFormatter: (value: string) => {
+				const product = productOptions.find((option) => String(option.id) === value);
+				return product ? productLabel(product) : '';
+			},
 			headerName: t.magasin.product,
 			flex: 1.5,
 			minWidth: 260,
@@ -300,6 +305,7 @@ const PurchasesFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'quantity',
+			valueFormatter: (value: string) => value || '0',
 			headerName: t.magasin.quantity,
 			width: 170,
 			align: 'center',
@@ -585,7 +591,7 @@ const PurchasesFormClient = ({ session, id }: Props) => {
 												</Stack>
 												<Divider sx={{ mb: 3 }} />
 												<Box sx={{ width: '100%' }}>
-													<DataGrid<PurchaseLineGridRow>
+													<ExportableDataGrid<PurchaseLineGridRow>
 														rows={lineRows}
 														columns={lineColumns}
 														showToolbar

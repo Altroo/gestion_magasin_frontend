@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { EMPTY_STOCK_TRANSFER_LINE as emptyLine } from '@/utils/rawData';
 import { useState, type MouseEvent } from 'react';
@@ -31,7 +32,7 @@ import {
 	Storefront as StorefrontIcon,
 	Warning as WarningIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
+import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getIn, useFormik } from 'formik';
@@ -221,6 +222,10 @@ const StockTransfersFormClient = ({ session, id }: Props) => {
 	const lineColumns: GridColDef<TransferLineGridRow>[] = [
 		{
 			field: 'product',
+			valueFormatter: (value: string) => {
+				const product = productOptions.find((option) => String(option.id) === value);
+				return product ? productLabel(product) : '';
+			},
 			headerName: t.magasin.product,
 			flex: 1.5,
 			minWidth: 260,
@@ -284,6 +289,7 @@ const StockTransfersFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'quantity',
+			valueFormatter: (value: string) => value || '0',
 			headerName: t.magasin.quantity,
 			width: 170,
 			align: 'center',
@@ -508,7 +514,7 @@ const StockTransfersFormClient = ({ session, id }: Props) => {
 												</Stack>
 												<Divider sx={{ mb: 3 }} />
 												<Box sx={{ width: '100%' }}>
-													<DataGrid<TransferLineGridRow>
+													<ExportableDataGrid<TransferLineGridRow>
 														rows={lineRows}
 														columns={lineColumns}
 														showToolbar

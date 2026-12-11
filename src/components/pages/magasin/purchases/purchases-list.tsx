@@ -1,5 +1,6 @@
 'use client';
 
+import { magasinStatusLabel } from '@/components/pages/magasin/shared/status-labels';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -143,6 +144,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'reference',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.reference,
 			flex: 0.8,
 			minWidth: 130,
@@ -152,6 +154,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'supplier_name',
+			valueFormatter: (value: string | null) => value || '-',
 			headerName: t.magasin.supplier,
 			flex: 1.2,
 			minWidth: 160,
@@ -161,6 +164,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 140,
@@ -170,6 +174,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'purchase_date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.magasin.date,
 			flex: 0.8,
 			minWidth: 120,
@@ -179,6 +184,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.status,
 			flex: 0.7,
 			minWidth: 110,
@@ -188,6 +194,7 @@ const PurchasesListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'subtotal',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.subtotal,
 			flex: 0.8,
 			minWidth: 120,

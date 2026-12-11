@@ -146,6 +146,7 @@ const StoresListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'address',
+			valueFormatter: (value: string | null) => value || '-',
 			headerName: t.magasin.storeAddress,
 			flex: 1.3,
 			minWidth: 180,
@@ -159,6 +160,7 @@ const StoresListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'phone',
+			valueFormatter: (value: string | null) => value || '-',
 			headerName: t.magasin.storePhone,
 			flex: 0.9,
 			minWidth: 130,
@@ -166,6 +168,7 @@ const StoresListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'members_count',
+			valueFormatter: (value: number | null) => value ?? 0,
 			headerName: t.magasin.membersCount,
 			flex: 0.7,
 			minWidth: 110,
@@ -173,6 +176,7 @@ const StoresListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'is_active',
+			valueFormatter: (value: boolean) => value ? t.common.yes : t.common.no,
 			headerName: t.magasin.activeStore,
 			flex: 0.8,
 			minWidth: 120,

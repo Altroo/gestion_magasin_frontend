@@ -159,6 +159,7 @@ const SalesClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'date_created',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.magasin.date,
 			flex: 1.1,
 			minWidth: 160,
@@ -169,6 +170,7 @@ const SalesClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'seller_label',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.seller,
 			flex: 1.2,
 			minWidth: 160,
@@ -182,6 +184,7 @@ const SalesClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'payment_mode_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.paymentMode,
 			flex: 1,
 			minWidth: 130,
@@ -189,6 +192,7 @@ const SalesClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'payment_status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.paymentStatus,
 			flex: 0.9,
 			minWidth: 130,
@@ -197,6 +201,7 @@ const SalesClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.status,
 			flex: 0.8,
 			minWidth: 120,
@@ -205,6 +210,7 @@ const SalesClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'total',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.total,
 			flex: 0.9,
 			minWidth: 130,

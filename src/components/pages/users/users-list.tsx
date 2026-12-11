@@ -258,6 +258,7 @@ const UsersListClient: FC<SessionProps> = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'is_staff',
+			valueFormatter: (value: boolean) => value ? t.common.yes : t.common.no,
 			headerName: t.users.admin,
 			flex: 0.6,
 			minWidth: 70,
@@ -277,6 +278,7 @@ const UsersListClient: FC<SessionProps> = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'is_active',
+			valueFormatter: (value: boolean) => value ? t.common.yes : t.common.no,
 			headerName: t.users.active,
 			flex: 0.6,
 			minWidth: 70,
@@ -296,6 +298,7 @@ const UsersListClient: FC<SessionProps> = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'date_joined',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.users.registrationDate,
 			flex: 1.2,
 			minWidth: 150,
@@ -313,6 +316,7 @@ const UsersListClient: FC<SessionProps> = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'last_login',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.users.lastLogin,
 			flex: 1.2,
 			minWidth: 150,

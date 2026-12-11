@@ -1,5 +1,6 @@
 'use client';
 
+import { magasinStatusLabel } from '@/components/pages/magasin/shared/status-labels';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -181,6 +182,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 150,
@@ -190,6 +192,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'quantity',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.quantity,
 			flex: 0.6,
 			minWidth: 110,
@@ -199,6 +202,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'unit_cost',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.purchasePrice,
 			flex: 0.8,
 			minWidth: 130,
@@ -208,6 +212,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'requested_by_email',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.users.email,
 			flex: 1.1,
 			minWidth: 170,
@@ -239,6 +244,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 	const columns: GridColDef[] = [
 		{
 			field: 'reference',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.transferReference,
 			flex: 0.8,
 			minWidth: 140,
@@ -248,6 +254,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'target_store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.targetStore,
 			flex: 1,
 			minWidth: 150,
@@ -257,6 +264,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'transfer_date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.magasin.transferDate,
 			flex: 0.8,
 			minWidth: 130,
@@ -266,6 +274,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'status',
+			valueFormatter: (value: string | null) => magasinStatusLabel(t, value),
 			headerName: t.magasin.status,
 			flex: 0.7,
 			minWidth: 140,

@@ -235,6 +235,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 	const columns: GridColDef[] = [
 		{
 			field: 'product_reference',
+			valueFormatter: (value: string | null, row: { product_barcode?: string | null }) => value ?? row.product_barcode ?? '-',
 			headerName: t.magasin.reference,
 			flex: 1,
 			minWidth: 130,
@@ -267,6 +268,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'category_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.category,
 			flex: 1,
 			minWidth: 130,
@@ -276,6 +278,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'unit_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.unit,
 			flex: 0.8,
 			minWidth: 110,
@@ -285,6 +288,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 140,
@@ -292,6 +296,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'quantity',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.currentStock,
 			flex: 0.9,
 			minWidth: 130,
@@ -302,6 +307,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'effective_min_stock',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.minimumStock,
 			flex: 0.9,
 			minWidth: 140,
@@ -312,6 +318,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'average_cost',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.averageCost,
 			flex: 0.9,
 			minWidth: 130,
@@ -324,6 +331,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'product_purchase_price',
+			valueFormatter: (value: string) => formatNumber(value) + ' Dhs',
 			headerName: t.magasin.purchasePrice,
 			flex: 0.9,
 			minWidth: 130,
@@ -336,6 +344,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'is_low_stock',
+			valueFormatter: (value: boolean) => value ? t.magasin.lowStockReached : t.magasin.stockSufficient,
 			headerName: t.magasin.lowStockStatus,
 			flex: 0.9,
 			minWidth: 140,
@@ -406,6 +415,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'store_name',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.magasin.store,
 			flex: 1,
 			minWidth: 150,
@@ -415,6 +425,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'quantity',
+			valueFormatter: (value: string) => formatNumber(value),
 			headerName: t.magasin.quantity,
 			flex: 0.8,
 			minWidth: 120,
@@ -424,6 +435,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 		},
 		{
 			field: 'requested_by_email',
+			valueFormatter: (value: string | null) => value ?? '-',
 			headerName: t.users.email,
 			flex: 1.2,
 			minWidth: 180,

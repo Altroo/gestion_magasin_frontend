@@ -41,6 +41,9 @@ export type TranslationDictionary = {
 		textTooLong: string;
 	};
 	common: {
+		downloadGridCsv: string;
+		downloadGridExcel: string;
+		gridExportError: string;
 		yes: string;
 		no: string;
 		save: string;

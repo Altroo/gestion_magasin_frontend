@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { EMPTY_STOCK_TRACKING_ITEM as emptyStockTrackingItem } from '@/utils/rawData';
 import { runWithCleanup } from '@/utils/runWithCleanup';
@@ -37,7 +38,7 @@ import {
 	Straighten as StraightenIcon,
 	Warning as WarningIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
+import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getIn, useFormik } from 'formik';
@@ -349,6 +350,7 @@ const CatalogFormClient = ({ session, id }: Props) => {
 		},
 		{
 			field: 'requires_expiration_date',
+			valueFormatter: (value: boolean) => value ? t.common.yes : t.common.no,
 			headerName: t.magasin.expirationTracking,
 			width: 205,
 			align: 'center',
@@ -683,7 +685,7 @@ const CatalogFormClient = ({ session, id }: Props) => {
 												<Divider sx={{ mb: 3 }} />
 												<Stack spacing={2.5}>
 													<Box sx={{ width: '100%', minWidth: 0 }}>
-														<DataGrid<StockTrackingGridRow>
+														<ExportableDataGrid<StockTrackingGridRow>
 															rows={stockTrackingRows}
 															columns={stockTrackingColumns}
 															showToolbar

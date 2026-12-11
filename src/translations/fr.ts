@@ -40,6 +40,9 @@ export const fr: TranslationDictionary = {
 		textTooLong: 'L’assistant accepte au maximum 5 000 caractères à la fois.',
 	},
 	common: {
+		downloadGridCsv: 'Télécharger en CSV',
+		downloadGridExcel: 'Télécharger en Excel',
+		gridExportError: 'Impossible de télécharger le fichier.',
 		yes: 'Oui',
 		no: 'Non',
 		save: 'Enregistrer',

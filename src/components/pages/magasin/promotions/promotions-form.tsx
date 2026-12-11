@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { EMPTY_PROMOTION_LINE as emptyLine } from '@/utils/rawData';
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
@@ -39,7 +40,7 @@ import {
 	Subject as RemarkIcon,
 	Warning as WarningIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
+import { type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { frFR } from '@mui/x-data-grid/locales';
 import { getIn, useFormik } from 'formik';
@@ -357,6 +358,10 @@ const PromotionsFormClient = ({ session, id, storeId: initialStoreId }: Props) =
 	const lineColumns: GridColDef<PromotionLineGridRow>[] = [
 		{
 			field: 'product',
+			valueFormatter: (value: string) => {
+				const product = productOptions.find((option) => String(option.id) === value);
+				return product ? productLabel(product) : '';
+			},
 			headerName: t.magasin.product,
 			flex: 1.5,
 			minWidth: 260,
@@ -637,7 +642,7 @@ const PromotionsFormClient = ({ session, id, storeId: initialStoreId }: Props) =
 												</Typography>
 												<Divider sx={{ mb: 3 }} />
 												<Box sx={{ width: '100%' }}>
-													<DataGrid<PromotionLineGridRow>
+													<ExportableDataGrid<PromotionLineGridRow>
 														rows={lineRows}
 														columns={lineColumns}
 														showToolbar

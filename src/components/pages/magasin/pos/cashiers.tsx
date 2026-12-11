@@ -71,6 +71,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 		},
 		{
 			field: 'has_sale_code',
+			valueFormatter: (value: boolean) => value ? t.magasin.checkoutCodeReady : t.magasin.checkoutCodeMissing,
 			headerName: t.magasin.cashierCodeStatus,
 			flex: 0.8,
 			minWidth: 155,
