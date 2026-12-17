@@ -9,9 +9,10 @@ interface ChipSelectFilterBarProps {
 	filters: ChipFilterConfig[];
 	onFilterChange: (params: Record<string, string>) => void;
 	columns?: number;
+	flush?: boolean;
 }
 
-const ChipSelectFilterBar: FC<ChipSelectFilterBarProps> = ({ filters, onFilterChange, columns }) => {
+const ChipSelectFilterBar: FC<ChipSelectFilterBarProps> = ({ filters, onFilterChange, columns, flush }) => {
 	const filterKeys = filters.map((filter) => filter.key).join(',');
 
 	const [selectedMap, setSelectedMap] = useState<Record<string, string[]>>(() => {
@@ -64,7 +65,7 @@ const ChipSelectFilterBar: FC<ChipSelectFilterBarProps> = ({ filters, onFilterCh
 
 	return (
 		<Box
-			sx={{
+			sx={flush ? undefined : {
 				px: { xs: 0, sm: 2, md: 3 },
 				mt: { xs: 1, sm: 2, md: 2 },
 				mb: { xs: 1, sm: 1, md: 1 },

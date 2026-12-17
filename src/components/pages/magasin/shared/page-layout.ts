@@ -10,3 +10,12 @@ export const magasinPageContentSx: SxProps<Theme> = {
 	px: { xs: 2, md: 3 },
 	pt: { xs: 1.5, md: 2 },
 };
+
+export const magasinListPageSx: SxProps<Theme> = {
+	...magasinPageContainerSx,
+	...magasinPageContentSx,
+	display: 'flex',
+	flexDirection: 'column',
+	gap: { xs: 2, md: 3 },
+	minWidth: 0,
+};

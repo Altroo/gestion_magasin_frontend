@@ -3,7 +3,7 @@
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, Button, Chip, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, CircularProgress, Divider, IconButton, Stack, Typography } from '@mui/material';
 import {
 	Add as AddIcon,
 	CheckCircle as CheckCircleIcon,
@@ -22,7 +22,7 @@ import ActionModals from '@/components/htmlElements/modals/actionModal/actionMod
 import DarkTooltip from '@/components/htmlElements/tooltip/darkTooltip/darkTooltip';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
 import { Protected } from '@/components/layouts/protected/protected';
-import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages/magasin/shared/page-layout';
+import { magasinListPageSx, magasinPageContainerSx, magasinPageContentSx } from '@/components/pages/magasin/shared/page-layout';
 import StoreTabs, { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import TooltipTextCell from '@/components/shared/dataGridCells/tooltipTextCell';
 import MobileActionsMenu from '@/components/shared/mobileActionsMenu/mobileActionsMenu';
@@ -108,6 +108,8 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 	});
 	const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
 	const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+	const canCreateRequest = !central && permissions.can_create && !!selectedMembership;
+	const canDeleteSelection = selectedIds.length > 0 && permissions.can_delete && canManageStore;
 
 	const { data, isLoading, refetch } = useGetStockBalancesQuery(
 		{
@@ -482,7 +484,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 	return (
 		<NavigationBar title={t.magasin.stock}>
 			<Protected permission="can_view">
-				<Box sx={magasinPageContainerSx}>
+				<Box sx={central ? magasinListPageSx : magasinPageContainerSx}>
 					{!central && <StoreTabs
 						selectedStoreId={storeId}
 						onChange={(nextStoreId) => {
@@ -492,15 +494,14 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 						}}
 						token={token}
 					/>}
-					<Box sx={magasinPageContentSx}>
+					{(canCreateRequest || canDeleteSelection) && (
 						<Stack
 							direction="row"
 							spacing={1}
-							sx={{
-								flexWrap: 'wrap',
-							}}
+							useFlexGap
+							sx={{ ...(central ? {} : magasinPageContentSx), flexWrap: 'wrap' }}
 						>
-							{!central && permissions.can_create && !!selectedMembership && (
+							{canCreateRequest && (
 								<Button
 									variant="contained"
 									startIcon={<AddIcon fontSize="small" />}
@@ -509,7 +510,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 									{t.magasin.newStockRequest}
 								</Button>
 							)}
-							{selectedIds.length > 0 && permissions.can_delete && canManageStore && (
+							{canDeleteSelection && (
 								<Button
 									variant="outlined"
 									color="error"
@@ -520,17 +521,17 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 								</Button>
 							)}
 						</Stack>
-					</Box>
-					<ChipSelectFilterBar filters={chipFilters} onFilterChange={setChipFilterParams} columns={2} />
+					)}
+					<ChipSelectFilterBar
+						filters={chipFilters}
+						onFilterChange={setChipFilterParams}
+						columns={central ? undefined : 2}
+						flush={central}
+					/>
 					{canApproveRequests && (
 						<>
-							<Stack direction="row" spacing={2} sx={{ ...magasinPageContentSx, alignItems: 'center' }}>
-								<WarningIcon color="primary" />
-								<Typography variant="h6" sx={{ fontWeight: 700 }}>
-									{t.magasin.stockRequests}
-								</Typography>
-							</Stack>
 							<PaginatedDataGrid
+								label={t.magasin.stockRequests}
 								fullWidth
 								data={stockRequests}
 								isLoading={areRequestsLoading}
@@ -544,6 +545,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 								onFilterModelChange={setRequestFilterModel}
 								toolbar={{ quickFilter: true, debounceMs: 500 }}
 							/>
+							<Divider />
 						</>
 					)}
 					{canImportStock && (

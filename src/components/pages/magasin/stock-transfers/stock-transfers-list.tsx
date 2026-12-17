@@ -4,7 +4,7 @@ import { magasinStatusLabel } from '@/components/pages/magasin/shared/status-lab
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, Button, Card, CardContent, Divider, Stack, Typography } from '@mui/material';
+import { Box, Button, Divider, Stack } from '@mui/material';
 import {
 	Add as AddIcon,
 	CheckCircle as ValidateIcon,
@@ -17,7 +17,7 @@ import { GridLogicOperator, type GridColDef, type GridFilterModel, type GridRend
 import ActionModals from '@/components/htmlElements/modals/actionModal/actionModals';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
 import { Protected } from '@/components/layouts/protected/protected';
-import { magasinPageContainerSx, magasinPageContentSx } from '@/components/pages/magasin/shared/page-layout';
+import { magasinListPageSx } from '@/components/pages/magasin/shared/page-layout';
 import { stockWorkflowStatusOptions } from '@/components/pages/magasin/shared/status-labels';
 import { useSelectedStore } from '@/components/pages/magasin/shared/store-tabs';
 import WorkflowStatusChip from '@/components/pages/magasin/shared/workflow-status-chip';
@@ -328,76 +328,55 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 	return (
 		<NavigationBar title={t.magasin.stockTransfers}>
 			<Protected>
-				<Box sx={magasinPageContainerSx}>
-					<Box sx={magasinPageContentSx}>
-						<Stack
-							direction="row"
-							spacing={1}
-							sx={{
-								flexWrap: 'wrap',
-							}}
-						>
-							{permissions.can_create && (
-								<Button
-									variant="contained"
-									startIcon={<AddIcon fontSize="small" />}
-									onClick={() => router.push(STOCK_TRANSFERS_ADD())}
-								>
-									{t.magasin.newStockTransfer}
-								</Button>
-							)}
+				<Box sx={magasinListPageSx}>
+					{permissions.can_create && (
+						<Stack direction="row">
+							<Button
+								variant="contained"
+								startIcon={<AddIcon fontSize="small" />}
+								onClick={() => router.push(STOCK_TRANSFERS_ADD())}
+							>
+								{t.magasin.newStockTransfer}
+							</Button>
 						</Stack>
-					</Box>
-					<ChipSelectFilterBar filters={chipFilters} onFilterChange={handleChipFilterChange} />
+					)}
+					<ChipSelectFilterBar filters={chipFilters} onFilterChange={handleChipFilterChange} flush />
 					{canApproveRequests && (
-						<Card elevation={2} sx={{ mt: 2, mb: 2, mx: { xs: 1, sm: 2, md: 3 }, borderRadius: 2, overflow: 'hidden' }}>
-							<CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-								<Stack
-									direction={{ xs: 'column', sm: 'row' }}
-									spacing={2}
-									sx={{
-										alignItems: { xs: 'stretch', sm: 'center' },
-										justifyContent: 'space-between',
-										px: { xs: 2, md: 3 },
-										pt: { xs: 2, md: 3 },
-										pb: 2,
-									}}
-								>
-									<Typography variant="h6" sx={{ fontWeight: 700 }}>
-										{t.magasin.stockRequests}
-									</Typography>
-									{selectedRequestIds.length > 0 && (
-										<Button
-											variant="outlined"
-											color="success"
-											startIcon={<ValidateIcon fontSize="small" />}
-											onClick={() => void bulkApproveRequestHandler()}
-										>
-											{t.magasin.approveStockRequests} ({selectedRequestIds.length})
-										</Button>
-									)}
-								</Stack>
-								<Divider sx={{ mx: { xs: 2, md: 3 } }} />
-								<PaginatedDataGrid
-									data={stockRequests}
-									isLoading={areRequestsLoading}
-									columns={requestColumns}
-									paginationModel={requestPaginationModel}
-									setPaginationModel={setRequestPaginationModel}
-									sorting={requestSorting}
-									searchTerm={requestSearchTerm}
-									setSearchTerm={setRequestSearchTerm}
-									filterModel={requestFilterModel}
-									onFilterModelChange={setRequestFilterModel}
-									toolbar={{ quickFilter: true, debounceMs: 500 }}
-									checkboxSelection
-									selectedIds={selectedRequestIds}
-									onSelectionChange={setSelectedRequestIds}
-								/>
-							</CardContent>
-						</Card>
+						<>
+							<PaginatedDataGrid
+								label={t.magasin.stockRequests}
+								fullWidth
+								data={stockRequests}
+								isLoading={areRequestsLoading}
+								columns={requestColumns}
+								paginationModel={requestPaginationModel}
+								setPaginationModel={setRequestPaginationModel}
+								sorting={requestSorting}
+								searchTerm={requestSearchTerm}
+								setSearchTerm={setRequestSearchTerm}
+								filterModel={requestFilterModel}
+								onFilterModelChange={setRequestFilterModel}
+								toolbar={{ quickFilter: true, debounceMs: 500 }}
+								toolbarActions={selectedRequestIds.length > 0 && (
+									<Button
+										variant="outlined"
+										size="small"
+										color="success"
+										startIcon={<ValidateIcon fontSize="small" />}
+										onClick={() => void bulkApproveRequestHandler()}
+									>
+										{t.magasin.approveStockRequests} ({selectedRequestIds.length})
+									</Button>
+								)}
+								checkboxSelection
+								selectedIds={selectedRequestIds}
+								onSelectionChange={setSelectedRequestIds}
+							/>
+							<Divider />
+						</>
 					)}
 					<PaginatedDataGrid
+						fullWidth
 						data={data}
 						isLoading={isLoading}
 						columns={columns}

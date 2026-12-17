@@ -46,6 +46,8 @@ type PaginatedDataGridProps<T> = {
 	};
 	/** Extra toolbar action buttons (CSV import, etc.) shown alongside filter/column buttons */
 	toolbarActions?: ReactNode;
+	label?: string;
+	/** Fill the parent and let the page set the surrounding spacing. */
 	fullWidth?: boolean;
 	/** Enable checkbox row selection */
 	checkboxSelection?: boolean;
@@ -178,6 +180,7 @@ const PaginatedDataGrid = <T,>({
 	onCustomFilterParamsChange,
 	toolbar = { quickFilter: true, debounceMs: 500 },
 	toolbarActions,
+	label,
 	fullWidth,
 	checkboxSelection,
 	onSelectionChange,
@@ -364,7 +367,8 @@ const PaginatedDataGrid = <T,>({
 				direction="column"
 				spacing={2}
 				sx={{
-					mt: '32px',
+					mt: fullWidth ? 0 : '32px',
+					minWidth: 0,
 					overflowX: 'auto',
 					overflowY: 'hidden',
 				}}
@@ -376,12 +380,12 @@ const PaginatedDataGrid = <T,>({
 							width: '100%',
 							WebkitOverflowScrolling: 'touch',
 							overscrollBehavior: 'contain',
-							px: { xs: 1, sm: 2, md: 3 },
-							mb: { xs: 1, sm: 2, md: 3 },
+							px: fullWidth ? 0 : { xs: 1, sm: 2, md: 3 },
+							mb: fullWidth ? 0 : { xs: 1, sm: 2, md: 3 },
 						}}
 					>
 						<Box
-							sx={fullWidth ? { width: '100%', maxWidth: '1600px', mx: 'auto' } : {
+							sx={fullWidth ? { width: '100%' } : {
 								width: {
 									xs: 'fit-content',
 									sm: 'fit-content',
@@ -446,6 +450,7 @@ const PaginatedDataGrid = <T,>({
 							)}
 
 							<ExportableDataGrid
+								label={label}
 								rows={rows}
 								columns={columns}
 								loading={isLoading}
@@ -490,6 +495,28 @@ const PaginatedDataGrid = <T,>({
 									height: '100%',
 									'& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' },
 									'& .MuiDataGrid-row:hover': { cursor: 'pointer' },
+									...(fullWidth && {
+										'& .MuiDataGrid-toolbar': {
+											flex: { xs: '0 0 auto', sm: '0 1 1px' },
+											flexWrap: { xs: 'wrap', sm: 'nowrap' },
+										},
+									}),
+									...(label && {
+										'& .MuiDataGrid-toolbarLabel': {
+											flexBasis: { xs: '100%', sm: 'auto' },
+											mt: { xs: 0.5, sm: 0 },
+											mb: { xs: 0.5, sm: 0 },
+											marginInlineStart: '4px',
+											paddingInlineStart: '10px',
+											borderInlineStart: '3px solid',
+											borderColor: 'primary.main',
+											color: 'text.primary',
+											fontSize: '1rem',
+											fontWeight: 600,
+											lineHeight: 1.5,
+											whiteSpace: 'normal',
+										},
+									}),
 								}}
 							/>
 						</Box>
