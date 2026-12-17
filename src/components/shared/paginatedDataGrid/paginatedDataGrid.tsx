@@ -47,8 +47,8 @@ type PaginatedDataGridProps<T> = {
 	/** Extra toolbar action buttons (CSV import, etc.) shown alongside filter/column buttons */
 	toolbarActions?: ReactNode;
 	label?: string;
-	/** Fill the parent and let the page set the surrounding spacing. */
-	fullWidth?: boolean;
+	/** Let the parent provide the surrounding spacing. */
+	flush?: boolean;
 	/** Enable checkbox row selection */
 	checkboxSelection?: boolean;
 	/** Callback fired with the list of selected row IDs (as numbers) whenever selection changes */
@@ -181,7 +181,7 @@ const PaginatedDataGrid = <T,>({
 	toolbar = { quickFilter: true, debounceMs: 500 },
 	toolbarActions,
 	label,
-	fullWidth,
+	flush,
 	checkboxSelection,
 	onSelectionChange,
 	selectedIds,
@@ -367,7 +367,7 @@ const PaginatedDataGrid = <T,>({
 				direction="column"
 				spacing={2}
 				sx={{
-					mt: fullWidth ? 0 : '32px',
+					mt: flush ? 0 : '32px',
 					minWidth: 0,
 					overflowX: 'auto',
 					overflowY: 'hidden',
@@ -380,21 +380,11 @@ const PaginatedDataGrid = <T,>({
 							width: '100%',
 							WebkitOverflowScrolling: 'touch',
 							overscrollBehavior: 'contain',
-							px: fullWidth ? 0 : { xs: 1, sm: 2, md: 3 },
-							mb: fullWidth ? 0 : { xs: 1, sm: 2, md: 3 },
+							px: flush ? 0 : { xs: 2, md: 3 },
+							mb: flush ? 0 : { xs: 1, sm: 2, md: 3 },
 						}}
 					>
-						<Box
-							sx={fullWidth ? { width: '100%' } : {
-								width: {
-									xs: 'fit-content',
-									sm: 'fit-content',
-									md: '100%',
-									maxWidth: '1600px',
-									mx: 'auto',
-								},
-							}}
-						>
+						<Box sx={{ width: '100%', minWidth: 0 }}>
 							{/* Select-all-matching banner */}
 							{(showSelectAllMatchingBanner || isAllMatchingSelected) && (
 								<Box
@@ -495,12 +485,6 @@ const PaginatedDataGrid = <T,>({
 									height: '100%',
 									'& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' },
 									'& .MuiDataGrid-row:hover': { cursor: 'pointer' },
-									...(fullWidth && {
-										'& .MuiDataGrid-toolbar': {
-											flex: { xs: '0 0 auto', sm: '0 1 1px' },
-											flexWrap: { xs: 'wrap', sm: 'nowrap' },
-										},
-									}),
 									...(label && {
 										'& .MuiDataGrid-toolbarLabel': {
 											flexBasis: { xs: '100%', sm: 'auto' },

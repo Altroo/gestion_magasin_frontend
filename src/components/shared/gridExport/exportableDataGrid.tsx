@@ -68,6 +68,23 @@ function ExportToolbar({ csvOptions, ...props }: GridToolbarProps) {
 	);
 }
 
-export function ExportableDataGrid<Row extends GridValidRowModel>(props: DataGridProps<Row>) {
-	return <DataGrid<Row> {...props} showToolbar={props.showToolbar ?? true} slots={{ toolbar: ExportToolbar, ...props.slots }} />;
+export function ExportableDataGrid<Row extends GridValidRowModel>({ sx = [], ...props }: DataGridProps<Row>) {
+	return (
+		<DataGrid<Row>
+			{...props}
+			showToolbar={props.showToolbar ?? true}
+			slots={{ toolbar: ExportToolbar, ...props.slots }}
+			sx={[
+				{
+					width: '100%',
+					minWidth: 0,
+					'& .MuiDataGrid-toolbar': {
+						flex: { xs: '0 0 auto', sm: '0 1 1px' },
+						flexWrap: { xs: 'wrap', sm: 'nowrap' },
+					},
+				},
+				...(Array.isArray(sx) ? sx : [sx]),
+			]}
+		/>
+	);
 }

@@ -532,7 +532,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 						<>
 							<PaginatedDataGrid
 								label={t.magasin.stockRequests}
-								fullWidth
+								flush
 								data={stockRequests}
 								isLoading={areRequestsLoading}
 								columns={requestColumns}
@@ -552,7 +552,7 @@ const StockClient = ({ session, central = true }: SessionProps & { central?: boo
 						<input ref={fileInputRef} hidden type="file" accept=".xlsx,.csv" onChange={handleImport} />
 					)}
 					<PaginatedDataGrid
-						fullWidth={central}
+						flush={central}
 						data={data}
 						isLoading={isLoading}
 						columns={columns}

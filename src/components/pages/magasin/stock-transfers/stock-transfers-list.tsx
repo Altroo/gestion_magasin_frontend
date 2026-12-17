@@ -345,7 +345,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 						<>
 							<PaginatedDataGrid
 								label={t.magasin.stockRequests}
-								fullWidth
+								flush
 								data={stockRequests}
 								isLoading={areRequestsLoading}
 								columns={requestColumns}
@@ -376,7 +376,7 @@ const StockTransfersListClient = ({ session }: SessionProps) => {
 						</>
 					)}
 					<PaginatedDataGrid
-						fullWidth
+						flush
 						data={data}
 						isLoading={isLoading}
 						columns={columns}
