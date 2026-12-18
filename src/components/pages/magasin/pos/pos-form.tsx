@@ -1,5 +1,6 @@
 'use client';
 
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { OFFLINE_KEY, actionButtonSx } from '@/utils/rawData';
 import { runAsyncWithErrorHandler, runWithCleanup } from '@/utils/runWithCleanup';
 import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from 'react';
@@ -158,6 +159,7 @@ const PosClient = ({ session }: SessionProps) => {
 	const isCashRegister = session?.user?.is_cash_register === true;
 	const profile = useAppSelector(getProfilState);
 	const { t, language } = useLanguage();
+	const openPdf = usePdfPreview();
 	const dispatch = useAppDispatch();
 	const permissions = usePermission();
 	const { onSuccess, onError, onInfo } = useToast();
@@ -485,9 +487,7 @@ const PosClient = ({ session }: SessionProps) => {
 							`${process.env.NEXT_PUBLIC_SALES_ROOT}${lastWholesaleSaleId}/facture/?language=${language}`,
 							token,
 						);
-						const pdfBlob = new Blob([blob], { type: 'application/pdf' });
-						const blobUrl = window.URL.createObjectURL(pdfBlob);
-						window.open(blobUrl, '_blank');
+						openPdf(blob, `vente-${lastWholesaleSaleId}.pdf`);
 					},
 					async (error) => {
 						showPdfError(error, onError, onInfo, t.pdf.translationPending, t.magasin.saleFacturePrintError);

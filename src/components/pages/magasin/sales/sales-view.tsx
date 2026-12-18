@@ -1,5 +1,6 @@
 'use client';
 
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { listReturnUrl } from '@/utils/listReturn';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ type Props = SessionProps & {
 const SalesViewClient = ({ session, id }: Props) => {
 	const token = useInitAccessToken(session);
 	const { t, language } = useLanguage();
+	const openPdf = usePdfPreview();
 	const permissions = usePermission();
 	const router = useRouter();
 	const { onSuccess, onError, onInfo } = useToast();
@@ -83,9 +85,7 @@ const SalesViewClient = ({ session, id }: Props) => {
 				`${process.env.NEXT_PUBLIC_SALES_ROOT}${sale.id}/facture/?language=${language}`,
 				token,
 			);
-			const pdfBlob = new Blob([blob], { type: 'application/pdf' });
-			const blobUrl = window.URL.createObjectURL(pdfBlob);
-			window.open(blobUrl, '_blank');
+			openPdf(blob, `vente-${sale.id}.pdf`);
 		} catch (error) {
 			showPdfError(error, onError, onInfo, t.pdf.translationPending, t.magasin.saleFacturePrintError);
 		}

@@ -1,3 +1,4 @@
+import { PdfPreviewProvider } from '@/providers/pdfPreviewProvider';
 import { Suspense, type ReactNode } from 'react';
 import { ChatAIAssistant } from '@/components/chat-ai/ChatAIAssistant';
 import PdfProgress from '@/components/shared/pdfProgress/pdfProgress';
@@ -8,7 +9,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
 		<section>
 			<AppUpdate />
 			<PdfProgress />
-			{children}
+			<PdfPreviewProvider>{children}</PdfPreviewProvider>
 			<Suspense fallback={null}>
 				<ChatAIAssistant />
 			</Suspense>

@@ -726,6 +726,9 @@ export const fr: TranslationDictionary = {
 		unexpectedError: "Une erreur inattendue s'est produite.",
 	},
 	pdf: {
+		previewTitle: 'Aperçu du PDF',
+		download: 'Télécharger le PDF',
+		previewUnavailable: 'Ce navigateur ne peut pas afficher le PDF ici. Téléchargez-le pour l’ouvrir ou l’imprimer.',
 		translationPending: 'La traduction du document est en préparation. Veuillez réessayer plus tard.',
 		generatePdf: 'Génération du PDF',
 		chooseLanguage: 'Choisissez la langue dans laquelle vous souhaitez générer le document PDF.',

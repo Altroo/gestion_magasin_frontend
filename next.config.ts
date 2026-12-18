@@ -134,6 +134,7 @@ const nextConfig: NextConfig = {
 							`img-src 'self' ${cspImageSources.join(' ')} data: blob:`,
 							`connect-src 'self' ${cspConnectSources.join(' ')}`,
 
+							"frame-src 'self' blob:",
 							"frame-ancestors 'self'",
 							"base-uri 'self'",
 							"form-action 'self'",

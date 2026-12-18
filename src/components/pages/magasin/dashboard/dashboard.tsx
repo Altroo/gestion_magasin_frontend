@@ -1,5 +1,6 @@
 'use client';
 
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { ALL_STORES_CODE, doughnutPalette, chartOptions, legendChartOptions, doughnutOptions } from '@/utils/rawData';
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
 import { useState, type ReactNode } from 'react';
@@ -184,6 +185,7 @@ const EmptyChart = () => {
 const DashboardClient = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
 	const { t, language } = useLanguage();
+	const openPdf = usePdfPreview();
 	const { onError, onInfo } = useToast();
 	const [storeFilter, setStoreFilter] = useState<'all' | number>('all');
 	const { data: memberships = [] } = useGetMyStoresQuery(undefined, { skip: !token });
@@ -353,10 +355,7 @@ const DashboardClient = ({ session }: SessionProps) => {
 					url.searchParams.set('store', String(storeFilter));
 				}
 				const blob = await fetchPdfBlob(url.toString(), token);
-				const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
-				const blobUrl = window.URL.createObjectURL(pdfBlob);
-				window.open(blobUrl, '_blank');
-				setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+				openPdf(blob, `rapport-${kind}.pdf`);
 			},
 			async (error) => {
 				showPdfError(error, onError, onInfo, t.pdf.translationPending, t.errors.genericError);

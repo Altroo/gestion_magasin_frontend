@@ -720,6 +720,9 @@ export type TranslationDictionary = {
 		unexpectedError: string;
 	};
 	pdf: {
+		previewTitle: string;
+		download: string;
+		previewUnavailable: string;
 		translationPending: string;
 		generatePdf: string;
 		chooseLanguage: string;
