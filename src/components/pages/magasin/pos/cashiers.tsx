@@ -2,7 +2,7 @@
 
 import { useState, type SubmitEvent } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, TextField } from '@mui/material';
-import { Add as AddIcon, MailOutlined as MailOutlinedIcon } from '@mui/icons-material';
+import { Add as AddIcon, Delete as DeleteIcon, MailOutlined as MailOutlinedIcon, PrintOutlined as PrintOutlinedIcon } from '@mui/icons-material';
 import type { GridColDef } from '@mui/x-data-grid';
 import NavigationBar from '@/components/layouts/navigationBar/navigationBar';
 import { Protected } from '@/components/layouts/protected/protected';
@@ -14,6 +14,7 @@ import MobileActionsMenu from '@/components/shared/mobileActionsMenu/mobileActio
 import PaginatedDataGrid from '@/components/shared/paginatedDataGrid/paginatedDataGrid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { useInitAccessToken } from '@/contexts/InitContext';
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { useGetRegisterCashiersQuery } from '@/store/services/magasin';
 import { extractApiErrorMessage, isAuthenticatedInstance } from '@/utils/helpers';
 import { useLanguage } from '@/utils/hooks';
@@ -24,12 +25,13 @@ const cashiersUrl = (process.env.NEXT_PUBLIC_SALES_ROOT ?? '') + 'cashiers/';
 
 type CashierAction =
 	| { kind: 'add'; storeId: number }
-	| { kind: 'send'; storeId: number; cashier: RegisterCashierType };
+	| { kind: 'send' | 'badge' | 'delete'; storeId: number; cashier: RegisterCashierType };
 
 const CashierManagement = ({ session }: SessionProps) => {
 	const token = useInitAccessToken(session);
 	const { t } = useLanguage();
-	const { defaultStore, memberships, isLoading: loadingStores } = useSelectedStore(token);
+	const openPdf = usePdfPreview();
+	const { defaultStore, memberships, isLoading: loadingStores } = useSelectedStore(token, false, true);
 	const [selectedStoreId, setSelectedStoreId] = useState<number>();
 	const storeId = memberships.find((membership) => membership.store.id === selectedStoreId)?.store.id ?? defaultStore?.id;
 	const [paginationModel, setPaginationModel, sorting] = useDataGridPagination(10, '', { store_id: storeId });
@@ -92,19 +94,36 @@ const CashierManagement = ({ session }: SessionProps) => {
 		{
 			field: 'actions',
 			headerName: t.common.actions,
-			minWidth: 104,
+			minWidth: 112,
 			sortable: false,
 			filterable: false,
 			disableExport: true,
-			renderCell: ({ row }) => storeId && !row.has_sale_code && (
-				<MobileActionsMenu actions={[{
-					label: t.magasin.sendCashierCode,
-					icon: <MailOutlinedIcon />,
-					onClick: () => startAction({ kind: 'send', storeId, cashier: row }),
-					color: 'primary',
-					disabled: cashiers.isFetching || !cashiers.currentData,
-				}]} />
-			),
+			renderCell: ({ row }) => {
+				if (!storeId || cashiers.isFetching || !cashiers.currentData) return null;
+				return (
+					<MobileActionsMenu actions={[
+						{
+							label: t.magasin.sendCashierCode,
+							icon: <MailOutlinedIcon />,
+							onClick: () => startAction({ kind: 'send', storeId, cashier: row }),
+							show: !row.has_sale_code,
+						},
+						{
+							label: t.magasin.printCashierBadge,
+							icon: <PrintOutlinedIcon />,
+							onClick: () => startAction({ kind: 'badge', storeId, cashier: row }),
+							show: row.can_print_badge,
+						},
+						{
+							label: t.common.delete,
+							icon: <DeleteIcon />,
+							color: 'error',
+							onClick: () => startAction({ kind: 'delete', storeId, cashier: row }),
+							show: row.can_remove,
+						},
+					]} />
+				);
+			},
 		},
 	];
 
@@ -112,18 +131,38 @@ const CashierManagement = ({ session }: SessionProps) => {
 		event.preventDefault();
 		if (saving || !action) return;
 		const form = event.currentTarget;
-		const fields = new FormData(form);
-		const url = action.kind === 'send' ? `${cashiersUrl}${action.cashier.id}/send-code/` : cashiersUrl;
-		const details = action.kind === 'add' ? { name: fields.get('name'), email: fields.get('email') } : {};
+		const instance = isAuthenticatedInstance();
+		const config = { params: { store: action.storeId }, timeout: 45000 };
+		const cashierUrl = action.kind === 'add' ? cashiersUrl : `${cashiersUrl}${action.cashier.id}/`;
 		setSaving(true);
 		setError('');
 		setSuccess('');
 		try {
-			await isAuthenticatedInstance().post(url, details, { params: { store: action.storeId }, timeout: 45000 });
+			switch (action.kind) {
+				case 'add': {
+					const fields = new FormData(form);
+					const response = await instance.post(cashiersUrl, { name: fields.get('name'), email: fields.get('email') }, config);
+					setSuccess(response.status === 200 ? t.magasin.cashierAssigned : t.magasin.cashierCodeEmailed);
+					break;
+				}
+				case 'send':
+					await instance.post(`${cashierUrl}send-code/`, {}, config);
+					setSuccess(t.magasin.cashierCodeEmailed);
+					break;
+				case 'delete':
+					await instance.delete(cashierUrl, config);
+					setSuccess(t.magasin.cashierRemoved);
+					break;
+				case 'badge': {
+					const { data } = await instance.post<Blob>(`${cashierUrl}badge/`, {}, { ...config, responseType: 'blob' });
+					openPdf(data, `badge-caissier-${action.cashier.id}.pdf`);
+					break;
+				}
+			}
 			form.reset();
 			setAction(null);
-			setSuccess(t.magasin.cashierCodeEmailed);
-			if (action.kind === 'send' && filterParams.has_sale_code === 'false' && paginationModel.page > 0) {
+			const rowRemoved = action.kind === 'delete' || (action.kind === 'send' && filterParams.has_sale_code === 'false');
+			if (rowRemoved && paginationModel.page > 0) {
 				setPaginationModel((current) => ({ ...current, page: 0 }));
 			} else {
 				void cashiers.refetch();
@@ -133,15 +172,37 @@ const CashierManagement = ({ session }: SessionProps) => {
 			if (action.kind === 'send' && (data?.status_code === 404 || data?.status_code === 409)) {
 				void cashiers.refetch();
 			}
+			if (action.kind === 'badge') void cashiers.refetch();
 			setError(data?.status_code === 503 ? t.magasin.cashierEmailError : extractApiErrorMessage({ data }, t.errors.genericError));
 		} finally {
 			setSaving(false);
 		}
 	};
 
+	const actionLabels = {
+		add: t.magasin.addCashier,
+		send: t.magasin.sendCashierCode,
+		delete: t.common.delete,
+		badge: t.magasin.printCashierBadge,
+	};
+	const actionLabel = actionLabels[action?.kind ?? 'add'];
+
 	return (
 		<>
-			<Box sx={magasinPageContainerSx}>
+			<Box sx={{
+					...magasinPageContainerSx,
+					minWidth: 0,
+					'@media (pointer: coarse)': {
+						'& .MuiDataGrid-virtualScroller--hasScrollX': {
+							touchAction: 'pan-x pan-y',
+							overscrollBehaviorX: 'contain',
+							scrollbarWidth: 'thin',
+							'&::-webkit-scrollbar': { display: 'block', height: 6 },
+							'&::-webkit-scrollbar-thumb': { bgcolor: 'action.disabled', borderRadius: 3 },
+						},
+						'& .MuiDataGrid-scrollbar--horizontal': { display: 'none' },
+					},
+				}}>
 				<StoreTabs
 					selectedStoreId={storeId}
 					onChange={(id) => {
@@ -150,6 +211,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 						setSuccess('');
 					}}
 					token={token}
+					cashierManagement
 				/>
 				<Stack direction="row" spacing={1} sx={{ ...magasinPageContentSx, alignItems: 'center', flexWrap: 'wrap' }}>
 					{storeId && (
@@ -181,7 +243,7 @@ const CashierManagement = ({ session }: SessionProps) => {
 			</Box>
 			<Dialog open={!!action} onClose={() => !saving && setAction(null)} fullWidth maxWidth="xs">
 				<Box component="form" onSubmit={(event) => void submitAction(event)}>
-					<DialogTitle>{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}</DialogTitle>
+					<DialogTitle>{actionLabel}</DialogTitle>
 					<DialogContent>
 						<Stack spacing={2} sx={{ pt: 1 }}>
 							{action?.kind === 'send' ? (
@@ -189,7 +251,16 @@ const CashierManagement = ({ session }: SessionProps) => {
 							) : action?.kind === 'add' && (
 								<>
 									<TextField name="name" label={t.magasin.cashierName} required disabled={saving} slotProps={{ htmlInput: { maxLength: 100 } }} autoFocus />
-									<TextField name="email" type="email" label={t.auth.emailAddress} required disabled={saving} slotProps={{ htmlInput: { maxLength: 254 } }} />
+									<TextField name="email" type="email" label={t.auth.emailAddress} helperText={t.magasin.cashierAssignmentHint} required disabled={saving} slotProps={{ htmlInput: { maxLength: 254 } }} />
+								</>
+							)}
+							{action?.kind === 'delete' && (
+								<DialogContentText>{t.magasin.removeCashierFromStore(action.cashier.name)}</DialogContentText>
+							)}
+							{action?.kind === 'badge' && (
+								<>
+									<DialogContentText>{t.magasin.cashierBadgePrintSize(action.cashier.name)}</DialogContentText>
+									{action.cashier.has_badge && <Alert severity="warning">{t.magasin.cashierBadgeReplacement}</Alert>}
 								</>
 							)}
 							{error && <Alert severity="error">{error}</Alert>}
@@ -197,8 +268,8 @@ const CashierManagement = ({ session }: SessionProps) => {
 					</DialogContent>
 					<DialogActions>
 						<Button onClick={() => setAction(null)} disabled={saving}>{t.common.cancel}</Button>
-						<Button type="submit" variant="contained" disabled={saving}>
-							{action?.kind === 'send' ? t.magasin.sendCashierCode : t.magasin.addCashier}
+						<Button type="submit" variant="contained" color={action?.kind === 'delete' ? 'error' : 'primary'} disabled={saving}>
+							{actionLabel}
 						</Button>
 					</DialogActions>
 				</Box>

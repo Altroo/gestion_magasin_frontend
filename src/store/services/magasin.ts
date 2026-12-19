@@ -84,8 +84,8 @@ export const magasinApi = createApi({
 		),
 	),
 	endpoints: (builder) => ({
-		getMyStores: builder.query<StoreMembershipType[], void>({
-			query: () => ({ url: `${process.env.NEXT_PUBLIC_STORES_ROOT}mine/`, method: 'GET' }),
+		getMyStores: builder.query<StoreMembershipType[], 'cashiers' | void>({
+			query: (scope) => ({ url: `${process.env.NEXT_PUBLIC_STORES_ROOT}mine/`, method: 'GET', params: { scope } }),
 			providesTags: ['Stores'],
 		}),
 		getStores: builder.query<PaginationResponseType<StoreType>, { page?: number; pageSize?: number; search?: string; [key: string]: string | number | boolean | undefined } | void>({

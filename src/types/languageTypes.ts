@@ -206,6 +206,14 @@ export type TranslationDictionary = {
 		confirmAndPrint: string;
 		checkoutTitle: string;
 		cashiers: string;
+		cashierAssigned: string;
+		cashierRemoved: string;
+		cashierAssignmentHint: string;
+		removeCashierFromStore: (name: string) => string;
+		printCashierBadge: string;
+		cashierBadgePrintSize: (name: string) => string;
+		cashierBadgeReplacement: string;
+		scanCashierBadge: string;
 		cashierCodeStatus: string;
 		checkoutCodeReady: string;
 		addCashier: string;

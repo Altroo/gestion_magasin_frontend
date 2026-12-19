@@ -15,6 +15,7 @@ type Props = {
 	token?: string;
 	includeMbrSouth?: boolean;
 	compact?: boolean;
+	cashierManagement?: boolean;
 };
 
 export const isStoreTabVisible = (membership: StoreMembershipType, includeMbrSouth = false) =>
@@ -37,12 +38,12 @@ const setPersistedStoreId = (storeId: number) => {
 	window.localStorage.setItem(STORE_TAB_STORAGE_KEY, String(storeId));
 };
 
-export const useSelectedStore = (token?: string, includeMbrSouth = false) => {
-	const { data = [], isLoading } = useGetMyStoresQuery(undefined, { skip: !token });
+export const useSelectedStore = (token?: string, includeMbrSouth = false, cashierManagement = false) => {
+	const { data = [], isLoading } = useGetMyStoresQuery(cashierManagement ? 'cashiers' : undefined, { skip: !token });
 	const [persistedStoreId] = useState<number | undefined>(() => getPersistedStoreId());
 	const searchParams = useSearchParams();
 	const requestedStoreId = Number(searchParams.get('store_id'));
-	const visibleMemberships = data.filter((membership) => isStoreTabVisible(membership, includeMbrSouth));
+	const visibleMemberships = cashierManagement ? data : data.filter((membership) => isStoreTabVisible(membership, includeMbrSouth));
 	const persistedStore = visibleMemberships.find((membership) => membership.store.id === persistedStoreId)?.store;
 	const requestedStore = visibleMemberships.find((membership) => membership.store.id === requestedStoreId)?.store;
 	const defaultStore = requestedStore ?? persistedStore ?? visibleMemberships[0]?.store;
@@ -61,15 +62,15 @@ export const useSelectedStore = (token?: string, includeMbrSouth = false) => {
 	};
 };
 
-const StoreTabs = ({ selectedStoreId, onChange, token, includeMbrSouth = false, compact = false }: Props) => {
+const StoreTabs = ({ selectedStoreId, onChange, token, includeMbrSouth = false, compact = false, cashierManagement = false }: Props) => {
 	const router = useRouter();
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 	const { t } = useLanguage();
-	const { data = [] } = useGetMyStoresQuery(undefined, { skip: !token });
+	const { data = [] } = useGetMyStoresQuery(cashierManagement ? 'cashiers' : undefined, { skip: !token });
 
 	const stores = data
-		.filter((membership) => isStoreTabVisible(membership, includeMbrSouth))
+		.filter((membership) => cashierManagement || isStoreTabVisible(membership, includeMbrSouth))
 		.map((membership) => membership.store);
 	const visibleActiveStoreId = selectedStoreId ?? stores[0]?.id;
 	const profile = useAppSelector(getProfilState);
